@@ -1,0 +1,55 @@
+name: Build NTP Launcher APK (armeabi-v7a)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest
+
+      - name: Build Debug & Release APK (armeabi-v7a)
+        run: ./gradlew assembleDebug assembleRelease
+
+      - name: Check hard < 1 MB release APK limit & prepare artifacts
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/NTP-Launcher-armeabi-v7a-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/NTP-Launcher-armeabi-v7a-debug.apk
+          SIZE=$(stat -c%s dist/NTP-Launcher-armeabi-v7a-release.apk)
+          KB=$(( (SIZE + 1023) / 1024 ))
+          DEBUG_SIZE=$(stat -c%s dist/NTP-Launcher-armeabi-v7a-debug.apk)
+          DEBUG_KB=$(( (DEBUG_SIZE + 1023) / 1024 ))
+          echo "### NTP Launcher APK Size Report" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Release (\`armeabi-v7a\`): **${KB} KB** (${SIZE} bytes)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Debug (\`armeabi-v7a\`): **${DEBUG_KB} KB** (${DEBUG_SIZE} bytes)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release APK size: ${KB} KB (${SIZE} bytes)"
+          if [ "$SIZE" -ge 1048576 ]; then
+            echo "::error::Release APK exceeded 1 MB limit (${SIZE} bytes)!"
+            exit 1
+          fi
+          echo "Size gate PASSED (< 1 MB)."
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NTP-Launcher-armeabi-v7a-APK
+          path: dist/*.apk

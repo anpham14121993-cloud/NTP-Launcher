@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VietGlassTV" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowOverscan">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:colorPrimary">@color/accent_cyan</item>
+        <item name="android:colorAccent">@color/accent_cyan</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+
+    <color name="window_bg">#FF07101F</color>
+    <color name="accent_cyan">#FF6EE7FF</color>
+</resources>

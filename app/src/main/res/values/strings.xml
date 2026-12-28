@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NTP Launcher</string>
+
+    <!-- Hỗ trợ tiếp cận nút Home -->
+    <string name="accessibility_service_label">NTP Launcher – Nút Trang chủ</string>
+    <string name="accessibility_service_description">Giữ nút Trang chủ (Home) trên điều khiển luôn mở NTP Launcher ngay cả trên TV Box hoặc Google TV không cho đổi màn hình chính mặc định. Dịch vụ không thu thập dữ liệu hay đọc nội dung màn hình.</string>
+    <string name="a11y_banner_text">Bật Hỗ trợ tiếp cận để nút Home luôn mở NTP Launcher</string>
+    <string name="a11y_banner_action">Bật ngay</string>
+    <string name="a11y_guide_title">Hỗ trợ tiếp cận cho nút Home</string>
+    <string name="a11y_guide_status_on">Trạng thái: Đang hoạt động</string>
+    <string name="a11y_guide_status_off">Trạng thái: Chưa kích hoạt</string>
+    <string name="a11y_guide_intro">Một số dòng Android TV và Google TV tự động quay về màn hình gốc khi bấm nút Home. Hãy bật dịch vụ này để nút Home luôn mở NTP Launcher mượt mà.</string>
+    <string name="a11y_guide_steps">1. Bấm nút \"Mở Cài đặt Hỗ trợ tiếp cận\" bên dưới.\n2. Chọn mục \"NTP Launcher – Nút Trang chủ\".\n3. Gạt công tắc sang Bật và chọn OK.\n4. Bấm nút Home trên điều khiển để kiểm tra.</string>
+    <string name="a11y_open_settings">Mở Cài đặt Hỗ trợ tiếp cận</string>
+    <string name="btn_later">Để sau</string>
+    <string name="btn_close">Đóng</string>
+    <string name="btn_cancel">Hủy</string>
+
+    <!-- Mục chính -->
+    <string name="section_favorites">Yêu thích</string>
+    <string name="section_tv_apps">Ứng dụng TV</string>
+    <string name="section_sideload_apps">Ứng dụng cài ngoài</string>
+    <string name="section_all_apps">Tất cả ứng dụng</string>
+    <string name="empty_favorites_hint">Nhấn giữ OK hoặc phím Menu trên ứng dụng để ghim vào Yêu thích</string>
+    <string name="loading_apps">Đang tải danh sách ứng dụng…</string>
+    <string name="reorder_mode_hint">Chế độ di chuyển: Dùng phím Trái / Phải để đổi vị trí · OK hoặc Quay lại để lưu</string>
+
+    <!-- Thanh trạng thái trên -->
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_ethernet">Mạng dây</string>
+    <string name="net_mobile">Mạng di động</string>
+    <string name="net_offline">Mất mạng</string>
+    <string name="cd_weather">Xem chi tiết thời tiết</string>
+    <string name="cd_network">Cài đặt mạng</string>
+    <string name="cd_tv_settings">Cài đặt TV</string>
+    <string name="cd_launcher_settings">Cài đặt NTP Launcher</string>
+    <string name="settings_tv_short">TV</string>
+    <string name="settings_short">Cài đặt</string>
+
+    <!-- Menu nhấn giữ ứng dụng -->
+    <string name="menu_open">Mở ứng dụng</string>
+    <string name="menu_pin">Ghim vào Yêu thích</string>
+    <string name="menu_unpin">Bỏ khỏi Yêu thích</string>
+    <string name="menu_move">Di chuyển vị trí</string>
+    <string name="menu_hide">Ẩn ứng dụng</string>
+    <string name="menu_info">Thông tin ứng dụng</string>
+    <string name="menu_uninstall">Gỡ cài đặt</string>
+
+    <!-- Thời tiết -->
+    <string name="weather_loading">Đang tải…</string>
+    <string name="weather_no_data">Chưa có dữ liệu</string>
+    <string name="weather_detail_title">Chi tiết thời tiết</string>
+    <string name="weather_feels_like">Cảm giác như</string>
+    <string name="weather_humidity">Độ ẩm</string>
+    <string name="weather_wind">Sức gió</string>
+    <string name="weather_forecast_5d">Dự báo 5 ngày tới</string>
+    <string name="weather_updated_at">Cập nhật lúc %1$s</string>
+    <string name="weather_change_city">Đổi tỉnh / thành phố</string>
+    <string name="weather_refresh">Làm mới</string>
+    <string name="weather_error_network">Không thể cập nhật thời tiết. Kiểm tra kết nối mạng.</string>
+    <string name="city_picker_title">Chọn tỉnh / thành phố</string>
+    <string name="city_auto_ip">Tự động ước lượng theo mạng (IP)</string>
+    <string name="city_search_hint">Nhập tên tỉnh, thành phố…</string>
+    <string name="city_search_btn">Tìm</string>
+    <string name="city_searching">Đang tìm địa điểm…</string>
+    <string name="city_not_found">Không tìm thấy địa điểm phù hợp</string>
+    <string name="city_ip_detecting">Đang xác định vị trí theo IP…</string>
+    <string name="city_ip_failed">Không thể xác định vị trí tự động</string>
+
+    <!-- Ngăn Cài đặt -->
+    <string name="settings_title">Cài đặt NTP Launcher</string>
+    <string name="settings_sec_home">Nút Home &amp; Hỗ trợ tiếp cận</string>
+    <string name="settings_sec_appearance">Giao diện &amp; Hiệu ứng kính</string>
+    <string name="settings_sec_datetime_weather">Ngày giờ &amp; Thời tiết</string>
+    <string name="settings_sec_apps">Quản lý ứng dụng</string>
+    <string name="settings_sec_system">Hệ thống &amp; Thông tin</string>
+
+    <string name="pref_a11y_status">Dịch vụ Hỗ trợ tiếp cận</string>
+    <string name="pref_home_override">Giữ nút Home mở Launcher này</string>
+    <string name="pref_home_double">Nhấn đúp nút Home</string>
+    <string name="pref_home_double_off">Tắt</string>
+    <string name="pref_home_double_settings">Mở Cài đặt Launcher</string>
+    <string name="pref_home_double_tv_settings">Mở Cài đặt TV</string>
+    <string name="pref_open_stock_launcher">Mở Launcher gốc (thoát tạm)</string>
+
+    <string name="pref_wallpaper">Hình nền</string>
+    <string name="wallpaper_auto">Tự động theo thời tiết &amp; giờ</string>
+    <string name="wallpaper_ocean">Đại dương đêm</string>
+    <string name="wallpaper_aurora">Cực quang ngọc bích</string>
+    <string name="wallpaper_sunset">Hoàng hôn ấm</string>
+    <string name="wallpaper_graphite">Xám kính tối giản</string>
+    <string name="wallpaper_custom">Ảnh riêng từ bộ nhớ</string>
+    <string name="pref_pick_wallpaper">Chọn ảnh nền từ bộ nhớ TV</string>
+    <string name="pref_glass_quality">Chất lượng kính lỏng</string>
+    <string name="glass_auto">Tự động</string>
+    <string name="glass_high">Cao cấp</string>
+    <string name="glass_smooth">Siêu mượt</string>
+    <string name="pref_columns">Số cột ứng dụng</string>
+    <string name="pref_columns_val">%1$d cột</string>
+    <string name="pref_show_labels">Hiện tên dưới biểu tượng</string>
+    <string name="pref_merge_sideload">Gộp ứng dụng cài ngoài</string>
+
+    <string name="pref_city">Tỉnh / thành phố</string>
+    <string name="pref_temp_unit">Đơn vị nhiệt độ</string>
+    <string name="pref_clock_24h">Định dạng giờ</string>
+    <string name="clock_24h">24 giờ</string>
+    <string name="clock_12h">12 giờ (SA/CH)</string>
+    <string name="pref_lunar">Hiển thị Âm lịch Việt Nam</string>
+
+    <string name="pref_show_sideload">Hiện ứng dụng cài ngoài</string>
+    <string name="pref_hidden_apps">Ứng dụng đang ẩn (%1$d)</string>
+    <string name="hidden_apps_title">Ứng dụng đang ẩn</string>
+    <string name="hidden_apps_empty">Không có ứng dụng nào bị ẩn</string>
+    <string name="unhide_hint">Chọn để hiện lại trên màn hình chính</string>
+    <string name="pref_reload_apps">Quét lại danh sách ứng dụng</string>
+
+    <string name="pref_open_tv_settings">Mở Cài đặt Android TV</string>
+    <string name="pref_app_info">NTP Launcher v1.0.0\nBản 32-bit (armeabi-v7a) · Không thư viện ngoài</string>
+
+    <!-- Trạng thái & Thông báo -->
+    <string name="state_on">Bật</string>
+    <string name="state_off">Tắt</string>
+    <string name="toast_cannot_open_app">Không thể mở ứng dụng này</string>
+    <string name="toast_cannot_open_settings">Không thể mở cài đặt hệ thống</string>
+    <string name="toast_cannot_open_stock">Không tìm thấy Launcher gốc khác trên máy</string>
+    <string name="toast_stock_bypass">Đang mở Launcher gốc (tạm tắt chặn trong 20 giây)</string>
+    <string name="toast_pinned">Đã ghim vào Yêu thích</string>
+    <string name="toast_unpinned">Đã bỏ khỏi Yêu thích</string>
+    <string name="toast_hidden">Đã ẩn ứng dụng</string>
+    <string name="toast_unhidden">Đã hiện lại ứng dụng</string>
+    <string name="toast_reloaded_apps">Đã cập nhật danh sách ứng dụng</string>
+    <string name="toast_wallpaper_updated">Đã cập nhật ảnh nền</string>
+    <string name="toast_wallpaper_failed">Không thể đọc ảnh nền đã chọn</string>
+    <string name="toast_weather_updated">Đã cập nhật thời tiết</string>
+</resources>
