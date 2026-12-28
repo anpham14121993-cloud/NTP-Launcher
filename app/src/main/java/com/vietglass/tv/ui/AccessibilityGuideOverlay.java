@@ -19,13 +19,15 @@ public final class AccessibilityGuideOverlay extends FrameLayout {
         void onDismissLater();
     }
 
+    private final View initialFocusView;
+
     public AccessibilityGuideOverlay(
             Context ctx,
             boolean isEnabled,
             int qualityMode,
             final Listener listener) {
         super(ctx);
-        setBackgroundColor(0x88030814);
+        setBackgroundColor(0xA8020612);
         setClickable(true);
         setOnClickListener(new OnClickListener() {
             @Override
@@ -104,6 +106,10 @@ public final class AccessibilityGuideOverlay extends FrameLayout {
         panel.addView(actions);
 
         addView(panel, new LayoutParams(UiUtil.dp(ctx, 540), LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        openBtn.requestFocus();
+        this.initialFocusView = openBtn;
+    }
+
+    public View getInitialFocusView() {
+        return initialFocusView;
     }
 }

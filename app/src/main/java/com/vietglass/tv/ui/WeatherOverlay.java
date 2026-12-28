@@ -24,6 +24,8 @@ public final class WeatherOverlay extends FrameLayout {
         void onDismiss();
     }
 
+    private final View initialFocusView;
+
     public WeatherOverlay(
             Context ctx,
             WeatherModels.WeatherData data,
@@ -32,7 +34,7 @@ public final class WeatherOverlay extends FrameLayout {
             int qualityMode,
             final Listener listener) {
         super(ctx);
-        setBackgroundColor(0x88030814);
+        setBackgroundColor(0xA8020612);
         setClickable(true);
         setOnClickListener(new OnClickListener() {
             @Override
@@ -194,6 +196,10 @@ public final class WeatherOverlay extends FrameLayout {
 
         panel.addView(actions);
         addView(panel, new LayoutParams(UiUtil.dp(ctx, 640), LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        btnCity.requestFocus();
+        this.initialFocusView = btnCity;
+    }
+
+    public View getInitialFocusView() {
+        return initialFocusView;
     }
 }

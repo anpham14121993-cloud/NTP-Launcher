@@ -12,10 +12,42 @@ import android.widget.TextView;
 import com.vietglass.tv.glass.LiquidGlassDrawable;
 
 /**
- * Tiện ích tạo nút kính Liquid Glass, quy đổi dp & hiệu ứng phóng focus 60fps.
+ * Tiện ích tạo nút kính Liquid Glass độ tương phản cao dịu mắt, quy đổi dp & hiệu ứng phóng focus 60fps.
  */
 public final class UiUtil {
     private static final OvershootInterpolator FOCUS_INTERP = new OvershootInterpolator(1.1f);
+
+    public static final int TEXT_PRIMARY = 0xFFE2E8F0;
+    public static final int TEXT_FOCUSED = 0xFFFFFFFF;
+    public static final int VALUE_DEFAULT = 0xFF7DD3FC;
+    public static final int VALUE_FOCUSED = 0xFFBAE6FD;
+
+    /**
+     * Giữ tham chiếu cập nhật tại chỗ cho mỗi dòng trong menu Cài đặt (không tạo lại view, không nhảy focus).
+     */
+    public static final class SettingRow {
+        public final LinearLayout view;
+        public final LiquidGlassDrawable bg;
+        public final TextView titleView;
+        public final TextView valueView;
+
+        SettingRow(LinearLayout view, LiquidGlassDrawable bg, TextView titleView, TextView valueView) {
+            this.view = view;
+            this.bg = bg;
+            this.titleView = titleView;
+            this.valueView = valueView;
+        }
+
+        public void setValue(String value) {
+            if (value == null || value.isEmpty()) {
+                valueView.setText("");
+                valueView.setVisibility(View.GONE);
+            } else {
+                valueView.setText(value);
+                valueView.setVisibility(View.VISIBLE);
+            }
+        }
+    }
 
     private UiUtil() {
     }
@@ -52,9 +84,10 @@ public final class UiUtil {
     public static TextView makeGlassButton(
             Context ctx, String label, int qualityMode, final View.OnClickListener listener) {
         final LiquidGlassDrawable bg = new LiquidGlassDrawable(dpf(ctx, 14), ctx.getResources().getDisplayMetrics().density);
+        bg.setMenuSurface(true);
         bg.setQualityMode(qualityMode);
 
-        final TextView btn = makeText(ctx, label, 15f, 0xFFF8FAFC, true);
+        final TextView btn = makeText(ctx, label, 15f, TEXT_PRIMARY, true);
         btn.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         int ph = dp(ctx, 18);
         int pv = dp(ctx, 12);
@@ -67,15 +100,17 @@ public final class UiUtil {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
                 bg.setFocusedState(hasFocus);
+                btn.setTextColor(hasFocus ? TEXT_FOCUSED : TEXT_PRIMARY);
                 animateFocus(v, hasFocus, 1.035f);
             }
         });
         return btn;
     }
 
-    public static LinearLayout makeGlassRowButton(
+    public static SettingRow makeSettingRow(
             Context ctx, String title, String value, int qualityMode, View.OnClickListener listener) {
         final LiquidGlassDrawable bg = new LiquidGlassDrawable(dpf(ctx, 14), ctx.getResources().getDisplayMetrics().density);
+        bg.setMenuSurface(true);
         bg.setQualityMode(qualityMode);
 
         LinearLayout row = new LinearLayout(ctx);
@@ -88,23 +123,28 @@ public final class UiUtil {
         row.setFocusable(true);
         row.setClickable(true);
         row.setOnClickListener(listener);
-        row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View v, boolean hasFocus) {
-                bg.setFocusedState(hasFocus);
-                animateFocus(v, hasFocus, 1.03f);
-            }
-        });
 
-        TextView t = makeText(ctx, title, 14.5f, 0xFFF1F5F9, false);
+        final TextView t = makeText(ctx, title, 14.5f, TEXT_PRIMARY, false);
         LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         row.addView(t, tLp);
 
-        if (value != null && !value.isEmpty()) {
-            TextView v = makeText(ctx, value, 13.5f, 0xFF7DD3FC, true);
-            v.setPadding(dp(ctx, 10), 0, 0, 0);
-            row.addView(v);
+        final TextView v = makeText(ctx, value == null ? "" : value, 13.5f, VALUE_DEFAULT, true);
+        v.setPadding(dp(ctx, 10), 0, 0, 0);
+        if (value == null || value.isEmpty()) {
+            v.setVisibility(View.GONE);
         }
-        return row;
+        row.addView(v);
+
+        row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View view, boolean hasFocus) {
+                bg.setFocusedState(hasFocus);
+                t.setTextColor(hasFocus ? TEXT_FOCUSED : TEXT_PRIMARY);
+                v.setTextColor(hasFocus ? VALUE_FOCUSED : VALUE_DEFAULT);
+                animateFocus(view, hasFocus, 1.03f);
+            }
+        });
+
+        return new SettingRow(row, bg, t, v);
     }
 }

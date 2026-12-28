@@ -1,6 +1,7 @@
 package com.vietglass.tv.ui;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -11,15 +12,15 @@ import com.vietglass.tv.R;
 import com.vietglass.tv.data.WeatherModels;
 import com.vietglass.tv.data.WmoWeatherVi;
 import com.vietglass.tv.glass.GlassIconView;
-import com.vietglass.tv.glass.LiquidGlassDrawable;
 import com.vietglass.tv.glass.WeatherIconView;
 import com.vietglass.tv.util.ViDateFormatter;
 
 import java.util.Calendar;
 
 /**
- * Thanh Liquid Glass trên cùng: Đồng hồ lớn, Ngày/Thứ tiếng Việt (+ Âm lịch tùy chọn),
- * thẻ Thời tiết, trạng thái mạng và các nút Cài đặt.
+ * Thanh trên cùng tối giản, không khung nền và không viền:
+ * Đồng hồ lớn, Ngày/Thứ tiếng Việt (+ Âm lịch tùy chọn), thời tiết, trạng thái mạng và các nút Cài đặt.
+ * Khi focus chỉ hiện lớp nền mềm mờ không viền để biết đang chọn mục nào.
  */
 public final class TopGlassBar extends LinearLayout {
     public interface Listener {
@@ -38,13 +39,8 @@ public final class TopGlassBar extends LinearLayout {
     private final GlassIconView netIcon;
     private final TextView netLabel;
 
-    private final LiquidGlassDrawable clockBg;
-    private final LiquidGlassDrawable weatherBg;
-    private final LiquidGlassDrawable netBg;
-    private final LiquidGlassDrawable tvSettingsBg;
-    private final LiquidGlassDrawable settingsBg;
-
     private final LinearLayout weatherPill;
+    private int defaultNetIconColor = 0xFFE2E8F0;
 
     public TopGlassBar(Context context, int qualityMode, final Listener listener) {
         super(context);
@@ -53,52 +49,47 @@ public final class TopGlassBar extends LinearLayout {
         setClipChildren(false);
         setClipToPadding(false);
 
-        float d = context.getResources().getDisplayMetrics().density;
-        float r = UiUtil.dpf(context, 18);
+        // 1. Cụm đồng hồ & ngày tiếng Việt (hoàn toàn không khung, không viền)
+        LinearLayout clockGroup = new LinearLayout(context);
+        clockGroup.setOrientation(HORIZONTAL);
+        clockGroup.setGravity(Gravity.CENTER_VERTICAL);
+        clockGroup.setPadding(UiUtil.dp(context, 4), UiUtil.dp(context, 6), UiUtil.dp(context, 8), UiUtil.dp(context, 6));
 
-        // 1. Cụm đồng hồ & ngày tiếng Việt
-        clockBg = new LiquidGlassDrawable(r, d);
-        clockBg.setQualityMode(qualityMode);
-        LinearLayout clockPill = new LinearLayout(context);
-        clockPill.setOrientation(HORIZONTAL);
-        clockPill.setGravity(Gravity.CENTER_VERTICAL);
-        clockPill.setBackground(clockBg);
-        clockPill.setPadding(UiUtil.dp(context, 20), UiUtil.dp(context, 10), UiUtil.dp(context, 22), UiUtil.dp(context, 10));
-
-        clockView = UiUtil.makeText(context, "--:--", 30f, 0xFFFFFFFF, true);
-        clockPill.addView(clockView);
+        clockView = UiUtil.makeText(context, "--:--", 34f, 0xFFFFFFFF, true);
+        applyTextShadow(clockView);
+        clockGroup.addView(clockView);
 
         View divider = new View(context);
-        divider.setBackgroundColor(0x44FFFFFF);
-        LayoutParams divLp = new LayoutParams(Math.max(1, UiUtil.dp(context, 1)), UiUtil.dp(context, 30));
+        divider.setBackgroundColor(0x55FFFFFF);
+        LayoutParams divLp = new LayoutParams(Math.max(1, UiUtil.dp(context, 1)), UiUtil.dp(context, 32));
         divLp.leftMargin = UiUtil.dp(context, 14);
         divLp.rightMargin = UiUtil.dp(context, 14);
-        clockPill.addView(divider, divLp);
+        clockGroup.addView(divider, divLp);
 
         LinearLayout dateCol = new LinearLayout(context);
         dateCol.setOrientation(VERTICAL);
-        dateView = UiUtil.makeText(context, "", 13.5f, 0xFFF1F5F9, true);
-        lunarView = UiUtil.makeText(context, "", 11.5f, 0xFFBAE6FD, false);
+        dateView = UiUtil.makeText(context, "", 14f, 0xFFF1F5F9, true);
+        applyTextShadow(dateView);
+        lunarView = UiUtil.makeText(context, "", 12f, 0xFFCBD5E1, false);
+        applyTextShadow(lunarView);
         dateCol.addView(dateView);
         LayoutParams lunarLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         lunarLp.topMargin = UiUtil.dp(context, 3);
         dateCol.addView(lunarView, lunarLp);
-        clockPill.addView(dateCol);
+        clockGroup.addView(dateCol);
 
-        addView(clockPill);
+        addView(clockGroup);
 
         // Khoảng trống đẩy nhóm phải ra mép phải
         View spacer = new View(context);
         addView(spacer, new LayoutParams(0, 1, 1f));
 
-        // 2. Thẻ thời tiết (focusable)
-        weatherBg = new LiquidGlassDrawable(r, d);
-        weatherBg.setQualityMode(qualityMode);
+        // 2. Thời tiết (không khung, không viền)
         weatherPill = new LinearLayout(context);
         weatherPill.setOrientation(HORIZONTAL);
         weatherPill.setGravity(Gravity.CENTER_VERTICAL);
-        weatherPill.setBackground(weatherBg);
-        weatherPill.setPadding(UiUtil.dp(context, 14), UiUtil.dp(context, 8), UiUtil.dp(context, 18), UiUtil.dp(context, 8));
+        weatherPill.setBackground(null);
+        weatherPill.setPadding(UiUtil.dp(context, 12), UiUtil.dp(context, 8), UiUtil.dp(context, 14), UiUtil.dp(context, 8));
         weatherPill.setFocusable(true);
         weatherPill.setClickable(true);
         weatherPill.setContentDescription(context.getString(R.string.cd_weather));
@@ -108,24 +99,19 @@ public final class TopGlassBar extends LinearLayout {
                 listener.onWeatherClicked();
             }
         });
-        weatherPill.setOnFocusChangeListener(new OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View v, boolean hasFocus) {
-                weatherBg.setFocusedState(hasFocus);
-                UiUtil.animateFocus(v, hasFocus, 1.06f);
-            }
-        });
 
         weatherIcon = new WeatherIconView(context);
         LayoutParams wIconLp = new LayoutParams(UiUtil.dp(context, 32), UiUtil.dp(context, 32));
-        wIconLp.rightMargin = UiUtil.dp(context, 10);
+        wIconLp.rightMargin = UiUtil.dp(context, 9);
         weatherPill.addView(weatherIcon, wIconLp);
 
         LinearLayout wTextCol = new LinearLayout(context);
         wTextCol.setOrientation(VERTICAL);
-        weatherTempView = UiUtil.makeText(context, "--°C", 17f, 0xFFFFFFFF, true);
+        weatherTempView = UiUtil.makeText(context, "--°C", 18f, 0xFFF1F5F9, true);
+        applyTextShadow(weatherTempView);
         weatherSubView = UiUtil.makeText(context, context.getString(R.string.weather_loading), 11.5f, 0xFFCBD5E1, false);
-        weatherSubView.setMaxWidth(UiUtil.dp(context, 175));
+        applyTextShadow(weatherSubView);
+        weatherSubView.setMaxWidth(UiUtil.dp(context, 180));
         weatherSubView.setSingleLine(true);
         weatherSubView.setEllipsize(TextUtils.TruncateAt.END);
         wTextCol.addView(weatherTempView);
@@ -134,87 +120,112 @@ public final class TopGlassBar extends LinearLayout {
         wTextCol.addView(weatherSubView, subLp);
         weatherPill.addView(wTextCol);
 
+        final GradientDrawable weatherFocusBg = makeSoftFocusBg(context);
+        weatherPill.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                v.setBackground(hasFocus ? weatherFocusBg : null);
+                weatherTempView.setTextColor(hasFocus ? 0xFFFFFFFF : 0xFFF1F5F9);
+                weatherSubView.setTextColor(hasFocus ? 0xFFE2E8F0 : 0xFFCBD5E1);
+                UiUtil.animateFocus(v, hasFocus, 1.07f);
+            }
+        });
+
         LayoutParams wpLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        wpLp.rightMargin = UiUtil.dp(context, 10);
+        wpLp.rightMargin = UiUtil.dp(context, 6);
         addView(weatherPill, wpLp);
 
-        // 3. Nút trạng thái mạng
-        netBg = new LiquidGlassDrawable(r, d);
-        netBg.setQualityMode(qualityMode);
+        // 3. Trạng thái mạng (icon trắng đồng bộ, không khung, không viền)
         netIcon = new GlassIconView(context, GlassIconView.Icon.WIFI);
-        netLabel = UiUtil.makeText(context, context.getString(R.string.net_wifi), 12.5f, 0xFFF1F5F9, true);
-        LinearLayout netPill = makeIconPill(context, netBg, netIcon, netLabel, context.getString(R.string.cd_network),
-            new OnClickListener() {
+        netIcon.setIconColor(defaultNetIconColor);
+        netLabel = UiUtil.makeText(context, context.getString(R.string.net_wifi), 13f, 0xFFE2E8F0, true);
+        applyTextShadow(netLabel);
+        LinearLayout netItem = makeFramelessAction(context, netIcon, netLabel, context.getString(R.string.cd_network),
+            true, new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onNetworkClicked();
                 }
             });
         LayoutParams netLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        netLp.rightMargin = UiUtil.dp(context, 10);
-        addView(netPill, netLp);
+        netLp.rightMargin = UiUtil.dp(context, 6);
+        addView(netItem, netLp);
 
-        // 4. Nút Cài đặt TV
-        tvSettingsBg = new LiquidGlassDrawable(r, d);
-        tvSettingsBg.setQualityMode(qualityMode);
+        // 4. Cài đặt TV (không khung, không viền)
         GlassIconView tvIcon = new GlassIconView(context, GlassIconView.Icon.TV_SETTINGS);
-        LinearLayout tvPill = makeIconPill(context, tvSettingsBg, tvIcon,
-            UiUtil.makeText(context, context.getString(R.string.settings_tv_short), 12.5f, 0xFFF1F5F9, true),
-            context.getString(R.string.cd_tv_settings),
-            new OnClickListener() {
+        tvIcon.setIconColor(0xFFE2E8F0);
+        TextView tvLabel = UiUtil.makeText(context, context.getString(R.string.settings_tv_short), 13f, 0xFFE2E8F0, true);
+        applyTextShadow(tvLabel);
+        LinearLayout tvItem = makeFramelessAction(context, tvIcon, tvLabel, context.getString(R.string.cd_tv_settings),
+            false, new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onTvSettingsClicked();
                 }
             });
         LayoutParams tvLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        tvLp.rightMargin = UiUtil.dp(context, 10);
-        addView(tvPill, tvLp);
+        tvLp.rightMargin = UiUtil.dp(context, 6);
+        addView(tvItem, tvLp);
 
-        // 5. Nút Cài đặt Việt Glass TV
-        settingsBg = new LiquidGlassDrawable(r, d);
-        settingsBg.setQualityMode(qualityMode);
+        // 5. Cài đặt NTP Launcher (không khung, không viền)
         GlassIconView gearIcon = new GlassIconView(context, GlassIconView.Icon.GEAR);
-        LinearLayout settingsPill = makeIconPill(context, settingsBg, gearIcon,
-            UiUtil.makeText(context, context.getString(R.string.settings_short), 12.5f, 0xFFF1F5F9, true),
-            context.getString(R.string.cd_launcher_settings),
-            new OnClickListener() {
+        gearIcon.setIconColor(0xFFE2E8F0);
+        TextView gearLabel = UiUtil.makeText(context, context.getString(R.string.settings_short), 13f, 0xFFE2E8F0, true);
+        applyTextShadow(gearLabel);
+        LinearLayout settingsItem = makeFramelessAction(context, gearIcon, gearLabel, context.getString(R.string.cd_launcher_settings),
+            false, new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onLauncherSettingsClicked();
                 }
             });
-        addView(settingsPill);
+        addView(settingsItem);
     }
 
-    private LinearLayout makeIconPill(
+    private LinearLayout makeFramelessAction(
             Context ctx,
-            final LiquidGlassDrawable bg,
-            GlassIconView icon,
-            TextView label,
+            final GlassIconView icon,
+            final TextView label,
             String contentDesc,
+            final boolean isNetIcon,
             OnClickListener listener) {
-        LinearLayout pill = new LinearLayout(ctx);
-        pill.setOrientation(HORIZONTAL);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setBackground(bg);
-        pill.setPadding(UiUtil.dp(ctx, 13), UiUtil.dp(ctx, 12), UiUtil.dp(ctx, 14), UiUtil.dp(ctx, 12));
-        pill.setFocusable(true);
-        pill.setClickable(true);
-        pill.setContentDescription(contentDesc);
-        pill.setOnClickListener(listener);
-        pill.setOnFocusChangeListener(new OnFocusChangeListener() {
+        LinearLayout item = new LinearLayout(ctx);
+        item.setOrientation(HORIZONTAL);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setBackground(null);
+        item.setPadding(UiUtil.dp(ctx, 12), UiUtil.dp(ctx, 10), UiUtil.dp(ctx, 12), UiUtil.dp(ctx, 10));
+        item.setFocusable(true);
+        item.setClickable(true);
+        item.setContentDescription(contentDesc);
+        item.setOnClickListener(listener);
+
+        final GradientDrawable focusBg = makeSoftFocusBg(ctx);
+        item.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean hasFocus) {
-                bg.setFocusedState(hasFocus);
+                v.setBackground(hasFocus ? focusBg : null);
+                label.setTextColor(hasFocus ? 0xFFFFFFFF : 0xFFE2E8F0);
+                icon.setIconColor(hasFocus ? 0xFFFFFFFF : (isNetIcon ? defaultNetIconColor : 0xFFE2E8F0));
                 UiUtil.animateFocus(v, hasFocus, 1.07f);
             }
         });
+
         LayoutParams icLp = new LayoutParams(UiUtil.dp(ctx, 18), UiUtil.dp(ctx, 18));
         icLp.rightMargin = UiUtil.dp(ctx, 6);
-        pill.addView(icon, icLp);
-        pill.addView(label);
-        return pill;
+        item.addView(icon, icLp);
+        item.addView(label);
+        return item;
+    }
+
+    private static GradientDrawable makeSoftFocusBg(Context ctx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(0x2EFFFFFF);
+        d.setCornerRadius(UiUtil.dpf(ctx, 14));
+        return d;
+    }
+
+    private static void applyTextShadow(TextView tv) {
+        tv.setShadowLayer(4f, 0f, 1.5f, 0x80000000);
     }
 
     public void updateClock(boolean use24h, boolean showLunar) {
@@ -242,17 +253,14 @@ public final class TopGlassBar extends LinearLayout {
     }
 
     public void updateNetwork(GlassIconView.Icon icon, String label, int iconColor) {
+        this.defaultNetIconColor = iconColor;
         netIcon.setIcon(icon);
         netIcon.setIconColor(iconColor);
         netLabel.setText(label);
     }
 
     public void setQualityMode(int qualityMode) {
-        clockBg.setQualityMode(qualityMode);
-        weatherBg.setQualityMode(qualityMode);
-        netBg.setQualityMode(qualityMode);
-        tvSettingsBg.setQualityMode(qualityMode);
-        settingsBg.setQualityMode(qualityMode);
+        // Thanh trên cùng tối giản không khung nền nên không cần cập nhật shader
     }
 
     public View getWeatherButton() {

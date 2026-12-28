@@ -17,7 +17,7 @@ import com.vietglass.tv.data.PrefsStore;
 
 /**
  * Engine vẽ hiệu ứng Liquid Glass 3 tầng tự thích ứng phần cứng:
- * - Tầng 1 (Android 13+): AGSL RuntimeShader khúc xạ & ánh sáng viền lăng kính trên kính.
+ * - Tầng 1 (Android 13+): AGSL RuntimeShader khúc xạ & ánh sáng viền lăng kính dịu mắt.
  * - Tầng 2 (Android 12): Kính đa tầng specular + viền kép + nền RenderEffect.
  * - Tầng 3 (Android 5.0–11, v7a TV Box): Kính giả lập specular đa lớp + nền StackBlur cache sẵn.
  */
@@ -32,10 +32,10 @@ public final class LiquidGlassDrawable extends Drawable {
         "  float edgeX = min(uv.x, 1.0 - uv.x);\n" +
         "  float edgeY = min(uv.y, 1.0 - uv.y);\n" +
         "  float rim = smoothstep(0.14, 0.0, min(edgeX, edgeY));\n" +
-        "  float spec = pow(diag, 2.2) * (0.20 + 0.16 * uFocused);\n" +
-        "  float3 prism = float3(0.55 + 0.45 * uv.x, 0.86, 1.0);\n" +
-        "  float3 col = mix(uTint.rgb, prism, rim * (0.35 + 0.45 * uFocused)) + spec;\n" +
-        "  float alpha = clamp(uTint.a + spec * 0.35 + rim * (0.12 + 0.16 * uFocused), 0.0, 0.92);\n" +
+        "  float spec = pow(diag, 2.4) * (0.06 + 0.07 * uFocused);\n" +
+        "  float3 prism = float3(0.42 + 0.30 * uv.x, 0.72, 0.96);\n" +
+        "  float3 col = mix(uTint.rgb, prism, rim * (0.20 + 0.32 * uFocused)) + spec;\n" +
+        "  float alpha = clamp(uTint.a + spec * 0.25 + rim * (0.08 + 0.12 * uFocused), 0.0, 0.95);\n" +
         "  return half4(col * alpha, alpha);\n" +
         "}";
 
@@ -51,9 +51,10 @@ public final class LiquidGlassDrawable extends Drawable {
     private float density;
     private boolean focused = false;
     private boolean highlighted = false;
-    private int accentColor = 0; // 0 = kính trong suốt trung tính
+    private int accentColor = 0; // 0 = kính trung tính
     private int qualityMode = PrefsStore.GLASS_AUTO;
     private boolean isElevatedPanel = false;
+    private boolean isMenuSurface = false;
     private int drawableAlpha = 255;
 
     private Object api33Shader; // Giữ dạng Object để an toàn VerifyError trên API 21–32
@@ -114,6 +115,14 @@ public final class LiquidGlassDrawable extends Drawable {
         }
     }
 
+    public void setMenuSurface(boolean menuSurface) {
+        if (this.isMenuSurface != menuSurface) {
+            this.isMenuSurface = menuSurface;
+            rebuildShaders();
+            invalidateSelf();
+        }
+    }
+
     @Override
     protected void onBoundsChange(Rect bounds) {
         super.onBoundsChange(bounds);
@@ -125,21 +134,44 @@ public final class LiquidGlassDrawable extends Drawable {
         float w = Math.max(1f, b.width());
         float h = Math.max(1f, b.height());
 
-        int baseAlpha = isElevatedPanel ? 168 : (focused ? 96 : 54);
+        int baseAlpha;
+        if (isElevatedPanel) {
+            baseAlpha = 236;
+        } else if (isMenuSurface) {
+            baseAlpha = focused ? 226 : 132;
+        } else {
+            baseAlpha = focused ? 72 : 44;
+        }
         if (highlighted) baseAlpha = Math.max(baseAlpha, 110);
 
-        int tintR = accentColor != 0 ? Color.red(accentColor) : 235;
-        int tintG = accentColor != 0 ? Color.green(accentColor) : 244;
-        int tintB = accentColor != 0 ? Color.blue(accentColor) : 255;
+        int tintR = accentColor != 0 ? Color.red(accentColor) : 210;
+        int tintG = accentColor != 0 ? Color.green(accentColor) : 228;
+        int tintB = accentColor != 0 ? Color.blue(accentColor) : 248;
 
         // Tầng 1: AGSL RuntimeShader trên Android 13+ nếu không ở chế độ Siêu mượt
         if (Build.VERSION.SDK_INT >= 33 && qualityMode != PrefsStore.GLASS_SMOOTH) {
-            int darkMixR = isElevatedPanel ? (14 + tintR / 10) : (20 + tintR / 4);
-            int darkMixG = isElevatedPanel ? (24 + tintG / 10) : (32 + tintG / 4);
-            int darkMixB = isElevatedPanel ? (42 + tintB / 10) : (52 + tintB / 4);
+            float sr, sg, sb;
+            if (isElevatedPanel) {
+                sr = 10f / 255f;
+                sg = 16f / 255f;
+                sb = 29f / 255f;
+            } else if (isMenuSurface) {
+                if (focused) {
+                    sr = 22f / 255f;
+                    sg = 56f / 255f;
+                    sb = 102f / 255f;
+                } else {
+                    sr = 18f / 255f;
+                    sg = 28f / 255f;
+                    sb = 45f / 255f;
+                }
+            } else {
+                sr = (20 + tintR / 4) / 255f;
+                sg = (32 + tintG / 4) / 255f;
+                sb = (52 + tintB / 4) / 255f;
+            }
             api33Shader = Api33Helper.tryCreateOrUpdate(
-                api33Shader, w, h, focused || highlighted,
-                darkMixR / 255f, darkMixG / 255f, darkMixB / 255f, baseAlpha / 255f
+                api33Shader, w, h, focused || highlighted, sr, sg, sb, baseAlpha / 255f
             );
             if (api33Shader != null) {
                 fillPaint.setShader((Shader) api33Shader);
@@ -150,21 +182,38 @@ public final class LiquidGlassDrawable extends Drawable {
             applyFallbackFillShader(w, h, baseAlpha, tintR, tintG, tintB);
         }
 
-        // Phản quang kính trên-trái (specular sheen)
-        int sheenAlpha = focused ? 86 : (isElevatedPanel ? 38 : 52);
-        sheenPaint.setShader(new LinearGradient(
-            0f, 0f, w * 0.65f, h * 0.65f,
-            new int[]{Color.argb(sheenAlpha, 255, 255, 255), Color.argb(0, 255, 255, 255)},
-            new float[]{0f, 0.85f},
-            Shader.TileMode.CLAMP
-        ));
+        // Phản quang kính (specular sheen) — dịu nhẹ, không chói trắng trên menu
+        if (isMenuSurface) {
+            int sheenAlpha = focused ? 22 : 0;
+            sheenPaint.setShader(new LinearGradient(
+                0f, 0f, 0f, h * 0.42f,
+                new int[]{Color.argb(sheenAlpha, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+                new float[]{0f, 1f},
+                Shader.TileMode.CLAMP
+            ));
+        } else if (isElevatedPanel) {
+            sheenPaint.setShader(null);
+        } else {
+            int sheenAlpha = focused ? 48 : 34;
+            sheenPaint.setShader(new LinearGradient(
+                0f, 0f, w * 0.65f, h * 0.65f,
+                new int[]{Color.argb(sheenAlpha, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+                new float[]{0f, 0.85f},
+                Shader.TileMode.CLAMP
+            ));
+        }
 
         // Viền ngoài mảnh tối tạo chiều sâu nổi
         outerRimPaint.setStrokeWidth(Math.max(1f, 0.9f * density));
-        outerRimPaint.setColor(Color.argb(focused ? 120 : 85, 4, 10, 22));
+        outerRimPaint.setColor(Color.argb(focused ? 125 : 90, 2, 6, 16));
 
-        // Viền trong sáng lăng kính specular
-        float rimWidth = (focused || highlighted) ? (2.1f * density) : (1.1f * density);
+        // Viền trong sáng phản quang
+        float rimWidth;
+        if (highlighted || focused) {
+            rimWidth = (isMenuSurface ? 1.9f : 2.1f) * density;
+        } else {
+            rimWidth = (isMenuSurface ? 0.9f : 1.1f) * density;
+        }
         innerRimPaint.setStrokeWidth(Math.max(1f, rimWidth));
         if (highlighted) {
             innerRimPaint.setShader(new LinearGradient(
@@ -173,39 +222,66 @@ public final class LiquidGlassDrawable extends Drawable {
                 null,
                 Shader.TileMode.CLAMP
             ));
+        } else if (isElevatedPanel) {
+            innerRimPaint.setShader(new LinearGradient(
+                0f, 0f, w, h,
+                new int[]{Color.argb(82, 255, 255, 255), Color.argb(34, 125, 211, 252)},
+                null,
+                Shader.TileMode.CLAMP
+            ));
+        } else if (isMenuSurface) {
+            if (focused) {
+                innerRimPaint.setShader(new LinearGradient(
+                    0f, 0f, w, h,
+                    new int[]{0xE6FFFFFF, 0xCC38BDF8},
+                    null,
+                    Shader.TileMode.CLAMP
+                ));
+            } else {
+                innerRimPaint.setShader(null);
+                innerRimPaint.setColor(Color.argb(42, 255, 255, 255));
+            }
         } else if (focused) {
             innerRimPaint.setShader(new LinearGradient(
                 0f, 0f, w, h,
-                new int[]{0xF2FFFFFF, 0xD87DD3FC, 0xE6C4B5FD, 0xB8FFFFFF},
+                new int[]{0xE6FFFFFF, 0xCC7DD3FC, 0xD4C4B5FD, 0xA6FFFFFF},
                 new float[]{0f, 0.4f, 0.72f, 1f},
                 Shader.TileMode.CLAMP
             ));
         } else {
             innerRimPaint.setShader(new LinearGradient(
                 0f, 0f, w, h,
-                new int[]{Color.argb(128, 255, 255, 255), Color.argb(38, 186, 230, 253), Color.argb(72, 255, 255, 255)},
+                new int[]{Color.argb(102, 255, 255, 255), Color.argb(30, 186, 230, 253), Color.argb(58, 255, 255, 255)},
                 new float[]{0f, 0.55f, 1f},
                 Shader.TileMode.CLAMP
             ));
         }
 
         // Vầng sáng focus mềm
-        glowPaint.setStrokeWidth(3.2f * density);
-        glowPaint.setColor(highlighted ? 0x66FDE047 : 0x557DD3FC);
+        glowPaint.setStrokeWidth((isMenuSurface ? 2.4f : 3.2f) * density);
+        glowPaint.setColor(highlighted ? 0x66FDE047 : (isMenuSurface ? 0x3A38BDF8 : 0x557DD3FC));
     }
 
     private void applyFallbackFillShader(float w, float h, int baseAlpha, int tintR, int tintG, int tintB) {
         int topColor;
         int bottomColor;
         if (isElevatedPanel) {
-            topColor = Color.argb(Math.min(232, baseAlpha + 32), 18 + tintR / 14, 30 + tintG / 14, 52 + tintB / 14);
-            bottomColor = Color.argb(Math.min(236, baseAlpha + 44), 9, 17, 32);
+            topColor = Color.argb(236, 11, 18, 32);
+            bottomColor = Color.argb(244, 6, 11, 21);
+        } else if (isMenuSurface) {
+            if (focused) {
+                topColor = Color.argb(228, 24, 64, 114);
+                bottomColor = Color.argb(232, 14, 42, 82);
+            } else {
+                topColor = Color.argb(138, 20, 31, 50);
+                bottomColor = Color.argb(122, 14, 23, 39);
+            }
         } else if (accentColor != 0) {
-            topColor = Color.argb(baseAlpha + 36, Math.min(255, tintR + 18), Math.min(255, tintG + 18), Math.min(255, tintB + 18));
-            bottomColor = Color.argb(Math.max(40, baseAlpha - 4), tintR / 2, tintG / 2, tintB / 2);
+            topColor = Color.argb(baseAlpha + 30, Math.min(255, tintR + 12), Math.min(255, tintG + 12), Math.min(255, tintB + 12));
+            bottomColor = Color.argb(Math.max(36, baseAlpha - 6), tintR / 2, tintG / 2, tintB / 2);
         } else {
-            topColor = Color.argb(baseAlpha + 20, 255, 255, 255);
-            bottomColor = Color.argb(Math.max(22, baseAlpha - 16), 148, 210, 255);
+            topColor = Color.argb(baseAlpha + 16, 226, 236, 248);
+            bottomColor = Color.argb(Math.max(20, baseAlpha - 14), 120, 178, 235);
         }
         fillPaint.setShader(new LinearGradient(0f, 0f, w, h, topColor, bottomColor, Shader.TileMode.CLAMP));
     }
@@ -233,8 +309,8 @@ public final class LiquidGlassDrawable extends Drawable {
         // Thân kính mờ
         canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, fillPaint);
 
-        // Ánh sáng phản quang góc trên trái
-        if (!isElevatedPanel) {
+        // Ánh sáng phản quang dịu (không phủ trắng lên nút menu chưa chọn hoặc panel nền)
+        if (!isElevatedPanel && (!isMenuSurface || focused)) {
             canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, sheenPaint);
         }
 

@@ -18,6 +18,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -65,12 +66,15 @@ public final class MainActivity extends Activity {
 
     private FrameLayout rootFrame;
     private AmbientBackdropView backdropView;
+    private LinearLayout mainCol;
     private TopGlassBar topBar;
     private LinearLayout a11yBanner;
     private TextView reorderHintBanner;
     private ScrollView mainScroll;
     private LinearLayout contentColumn;
     private FrameLayout overlayHost;
+    private View lastFocusedBeforeOverlay;
+    private SettingsDrawerOverlay activeSettingsDrawer;
 
     private List<AppInfo> allApps = new ArrayList<AppInfo>();
     private Map<String, AppInfo> appMap = new HashMap<String, AppInfo>();
@@ -136,7 +140,7 @@ public final class MainActivity extends Activity {
         ));
 
         // 2. Lớp nội dung chính (vùng an toàn TV)
-        LinearLayout mainCol = new LinearLayout(this);
+        mainCol = new LinearLayout(this);
         mainCol.setOrientation(LinearLayout.VERTICAL);
         mainCol.setClipChildren(false);
         mainCol.setClipToPadding(false);
@@ -205,6 +209,8 @@ public final class MainActivity extends Activity {
         contentColumn.setOrientation(LinearLayout.VERTICAL);
         contentColumn.setClipChildren(false);
         contentColumn.setClipToPadding(false);
+        int sideInset = UiUtil.dp(this, 6);
+        contentColumn.setPadding(sideInset, 0, sideInset, 0);
 
         TextView loading = UiUtil.makeText(this, getString(R.string.loading_apps), 15f, 0xFFCBD5E1, false);
         loading.setPadding(UiUtil.dp(this, 4), UiUtil.dp(this, 28), 0, 0);
@@ -378,7 +384,11 @@ public final class MainActivity extends Activity {
             updateClockAndBackdrop();
             Toast.makeText(this, R.string.toast_wallpaper_updated, Toast.LENGTH_SHORT).show();
             if (overlayHost.getVisibility() == View.VISIBLE) {
-                showSettingsDrawer();
+                if (activeSettingsDrawer != null) {
+                    activeSettingsDrawer.refreshValues(prefs, HomeKeyAccessibilityService.isEnabledInSystem(this));
+                } else {
+                    showSettingsDrawer();
+                }
             }
         }
     }
@@ -399,35 +409,35 @@ public final class MainActivity extends Activity {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) {
-                topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0xFFF87171);
+                topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0x99CBD5E1);
                 return;
             }
             if (Build.VERSION.SDK_INT >= 23) {
                 Network net = cm.getActiveNetwork();
                 NetworkCapabilities caps = net != null ? cm.getNetworkCapabilities(net) : null;
                 if (caps == null) {
-                    topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0xFFF87171);
+                    topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0x99CBD5E1);
                 } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-                    topBar.updateNetwork(GlassIconView.Icon.ETHERNET, getString(R.string.net_ethernet), 0xFF4ADE80);
+                    topBar.updateNetwork(GlassIconView.Icon.ETHERNET, getString(R.string.net_ethernet), 0xFFE2E8F0);
                 } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_wifi), 0xFF4ADE80);
+                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_wifi), 0xFFE2E8F0);
                 } else {
-                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_mobile), 0xFF7DD3FC);
+                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_mobile), 0xFFE2E8F0);
                 }
             } else {
                 NetworkInfo info = cm.getActiveNetworkInfo();
                 if (info == null || !info.isConnected()) {
-                    topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0xFFF87171);
+                    topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0x99CBD5E1);
                 } else if (info.getType() == ConnectivityManager.TYPE_ETHERNET) {
-                    topBar.updateNetwork(GlassIconView.Icon.ETHERNET, getString(R.string.net_ethernet), 0xFF4ADE80);
+                    topBar.updateNetwork(GlassIconView.Icon.ETHERNET, getString(R.string.net_ethernet), 0xFFE2E8F0);
                 } else if (info.getType() == ConnectivityManager.TYPE_WIFI) {
-                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_wifi), 0xFF4ADE80);
+                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_wifi), 0xFFE2E8F0);
                 } else {
-                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_mobile), 0xFF7DD3FC);
+                    topBar.updateNetwork(GlassIconView.Icon.WIFI, getString(R.string.net_mobile), 0xFFE2E8F0);
                 }
             }
         } catch (Exception e) {
-            topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0xFFF87171);
+            topBar.updateNetwork(GlassIconView.Icon.OFFLINE, getString(R.string.net_offline), 0x99CBD5E1);
         }
     }
 
@@ -501,7 +511,7 @@ public final class MainActivity extends Activity {
         int qMode = prefs.getGlassQuality();
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int usableW = dm.widthPixels - UiUtil.dp(this, 64);
+        int usableW = dm.widthPixels - UiUtil.dp(this, 76);
         int gap = UiUtil.dp(this, 16);
         int cardW = Math.max(UiUtil.dp(this, 120), (usableW - gap * (cols - 1)) / cols);
 
@@ -542,7 +552,8 @@ public final class MainActivity extends Activity {
             hsv.setHorizontalScrollBarEnabled(false);
             hsv.setClipChildren(false);
             hsv.setClipToPadding(false);
-            hsv.setPadding(0, UiUtil.dp(this, 6), 0, UiUtil.dp(this, 10));
+            int hPad = UiUtil.dp(this, 6);
+            hsv.setPadding(hPad, UiUtil.dp(this, 6), hPad, UiUtil.dp(this, 10));
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -697,17 +708,46 @@ public final class MainActivity extends Activity {
         return card;
     }
 
-    private void showOverlay(View view) {
+    private void showOverlay(final View view, final View initialFocus) {
+        if (overlayHost.getVisibility() != View.VISIBLE) {
+            lastFocusedBeforeOverlay = getCurrentFocus();
+        }
+        activeSettingsDrawer = (view instanceof SettingsDrawerOverlay) ? (SettingsDrawerOverlay) view : null;
+        mainCol.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         overlayHost.removeAllViews();
         overlayHost.addView(view, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ));
         overlayHost.setVisibility(View.VISIBLE);
+        overlayHost.post(new Runnable() {
+            @Override
+            public void run() {
+                if (initialFocus != null) {
+                    initialFocus.requestFocus();
+                } else {
+                    view.requestFocus();
+                }
+            }
+        });
     }
 
     private void dismissOverlay() {
+        activeSettingsDrawer = null;
         overlayHost.removeAllViews();
         overlayHost.setVisibility(View.GONE);
+        mainCol.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        final View prev = lastFocusedBeforeOverlay;
+        lastFocusedBeforeOverlay = null;
+        if (prev != null) {
+            mainCol.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (overlayHost.getVisibility() != View.VISIBLE && prev.isAttachedToWindow() && prev.isFocusable()) {
+                        prev.requestFocus();
+                    }
+                }
+            });
+        }
     }
 
     private void showAppContextMenu(final AppInfo app) {
@@ -786,7 +826,7 @@ public final class MainActivity extends Activity {
                     dismissOverlay();
                 }
             });
-        showOverlay(overlay);
+        showOverlay(overlay, overlay.getInitialFocusView());
     }
 
     private void showWeatherOverlay() {
@@ -809,7 +849,7 @@ public final class MainActivity extends Activity {
                     topBar.getWeatherButton().requestFocus();
                 }
             });
-        showOverlay(overlay);
+        showOverlay(overlay, overlay.getInitialFocusView());
     }
 
     private void showCityPicker() {
@@ -829,7 +869,7 @@ public final class MainActivity extends Activity {
                     showWeatherOverlay();
                 }
             });
-        showOverlay(overlay);
+        showOverlay(overlay, overlay.getInitialFocusView());
     }
 
     private void showA11yGuide() {
@@ -851,7 +891,13 @@ public final class MainActivity extends Activity {
                     dismissOverlay();
                 }
             });
-        showOverlay(overlay);
+        showOverlay(overlay, overlay.getInitialFocusView());
+    }
+
+    private void refreshDrawerInPlace() {
+        if (activeSettingsDrawer != null) {
+            activeSettingsDrawer.refreshValues(prefs, HomeKeyAccessibilityService.isEnabledInSystem(this));
+        }
     }
 
     private void showSettingsDrawer() {
@@ -875,14 +921,14 @@ public final class MainActivity extends Activity {
                 public void onToggleHomeOverride() {
                     prefs.setHomeOverrideEnabled(!prefs.isHomeOverrideEnabled());
                     refreshA11yBannerVisibility();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onCycleHomeDouble() {
                     int next = (prefs.getHomeDoubleAction() + 1) % 3;
                     prefs.setHomeDoubleAction(next);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -900,7 +946,7 @@ public final class MainActivity extends Activity {
                     int next = (prefs.getWallpaperPreset() + 1) % 5; // Xoay qua 5 nền động có sẵn
                     prefs.setWallpaperPreset(next);
                     updateClockAndBackdrop();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -922,7 +968,7 @@ public final class MainActivity extends Activity {
                     prefs.setGlassQuality((prefs.getGlassQuality() + 1) % 3);
                     updateClockAndBackdrop();
                     renderApps(null);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -931,21 +977,21 @@ public final class MainActivity extends Activity {
                     int next = (cols >= 6) ? 4 : (cols + 1);
                     prefs.setGridColumns(next);
                     renderApps(null);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onToggleLabels() {
                     prefs.setShowLabels(!prefs.isShowLabels());
                     renderApps(null);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onToggleMergeSideload() {
                     prefs.setMergeSideload(!prefs.isMergeSideload());
                     renderApps(null);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -957,28 +1003,28 @@ public final class MainActivity extends Activity {
                 public void onToggleTempUnit() {
                     prefs.setUseFahrenheit(!prefs.isUseFahrenheit());
                     updateWeatherBar();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onToggleClock24h() {
                     prefs.setClock24h(!prefs.isClock24h());
                     updateClockAndBackdrop();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onToggleLunar() {
                     prefs.setShowLunar(!prefs.isShowLunar());
                     updateClockAndBackdrop();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
                 public void onToggleShowSideload() {
                     prefs.setShowSideload(!prefs.isShowSideload());
                     renderApps(null);
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -988,7 +1034,9 @@ public final class MainActivity extends Activity {
                     prefs.setHidden(hidden);
                     Toast.makeText(MainActivity.this, R.string.toast_unhidden, Toast.LENGTH_SHORT).show();
                     renderApps(null);
-                    showSettingsDrawer();
+                    if (activeSettingsDrawer != null) {
+                        activeSettingsDrawer.removeHiddenApp(app.packageName);
+                    }
                 }
 
                 @Override
@@ -996,7 +1044,7 @@ public final class MainActivity extends Activity {
                     appRepo.clearCache();
                     reloadApps();
                     Toast.makeText(MainActivity.this, R.string.toast_reloaded_apps, Toast.LENGTH_SHORT).show();
-                    showSettingsDrawer();
+                    refreshDrawerInPlace();
                 }
 
                 @Override
@@ -1010,7 +1058,7 @@ public final class MainActivity extends Activity {
                     dismissOverlay();
                 }
             });
-        showOverlay(drawer);
+        showOverlay(drawer, drawer.getInitialFocusView());
     }
 
     private boolean openSystemSettingsSafe(String action) {

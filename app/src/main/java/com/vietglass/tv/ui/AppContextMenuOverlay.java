@@ -11,8 +11,12 @@ import com.vietglass.tv.R;
 import com.vietglass.tv.data.AppInfo;
 import com.vietglass.tv.glass.LiquidGlassDrawable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Menu kính nổi khi nhấn giữ OK hoặc phím Menu trên ứng dụng.
+ * Khóa chặt focus D-pad bên trong danh sách hành động để không bị mất focus khi bấm Lên/Xuống.
  */
 public final class AppContextMenuOverlay extends FrameLayout {
     public interface Listener {
@@ -25,6 +29,8 @@ public final class AppContextMenuOverlay extends FrameLayout {
         void onDismiss();
     }
 
+    private final View initialFocusView;
+
     public AppContextMenuOverlay(
             Context ctx,
             final AppInfo app,
@@ -32,8 +38,9 @@ public final class AppContextMenuOverlay extends FrameLayout {
             int qualityMode,
             final Listener listener) {
         super(ctx);
-        setBackgroundColor(0x88030814);
+        setBackgroundColor(0xA8020612);
         setClickable(true);
+        setFocusable(false);
         setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -51,6 +58,8 @@ public final class AppContextMenuOverlay extends FrameLayout {
         panel.setBackground(panelBg);
         panel.setPadding(UiUtil.dp(ctx, 24), UiUtil.dp(ctx, 20), UiUtil.dp(ctx, 24), UiUtil.dp(ctx, 20));
         panel.setClickable(true);
+        panel.setClipChildren(false);
+        panel.setClipToPadding(false);
 
         TextView title = UiUtil.makeText(ctx, app.label, 19f, 0xFFFFFFFF, true);
         panel.addView(title);
@@ -61,52 +70,72 @@ public final class AppContextMenuOverlay extends FrameLayout {
         pkgLp.bottomMargin = UiUtil.dp(ctx, 14);
         panel.addView(pkg, pkgLp);
 
-        View firstBtn = addAction(ctx, panel, ctx.getString(R.string.menu_open), qualityMode, new OnClickListener() {
+        List<View> buttons = new ArrayList<View>();
+        buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_open), qualityMode, new OnClickListener() {
             @Override
             public void onClick(View v) {
                 listener.onOpen(app);
             }
-        });
-        addAction(ctx, panel, ctx.getString(isFavorite ? R.string.menu_unpin : R.string.menu_pin), qualityMode,
+        }));
+        buttons.add(addAction(ctx, panel, ctx.getString(isFavorite ? R.string.menu_unpin : R.string.menu_pin), qualityMode,
             new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onToggleFavorite(app);
                 }
-            });
+            }));
         if (isFavorite) {
-            addAction(ctx, panel, ctx.getString(R.string.menu_move), qualityMode, new OnClickListener() {
+            buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_move), qualityMode, new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onStartMove(app);
                 }
-            });
+            }));
         }
-        addAction(ctx, panel, ctx.getString(R.string.menu_hide), qualityMode, new OnClickListener() {
+        buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_hide), qualityMode, new OnClickListener() {
             @Override
             public void onClick(View v) {
                 listener.onHide(app);
             }
-        });
-        addAction(ctx, panel, ctx.getString(R.string.menu_info), qualityMode, new OnClickListener() {
+        }));
+        buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_info), qualityMode, new OnClickListener() {
             @Override
             public void onClick(View v) {
                 listener.onAppInfo(app);
             }
-        });
+        }));
         if (!app.isSystemApp) {
-            addAction(ctx, panel, ctx.getString(R.string.menu_uninstall), qualityMode, new OnClickListener() {
+            buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_uninstall), qualityMode, new OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     listener.onUninstall(app);
                 }
-            });
+            }));
+        }
+
+        // Gắn ID & khóa chặt vòng lặp D-pad Lên/Xuống/Trái/Phải trong menu
+        int count = buttons.size();
+        for (int i = 0; i < count; i++) {
+            buttons.get(i).setId(View.generateViewId());
+        }
+        for (int i = 0; i < count; i++) {
+            View cur = buttons.get(i);
+            View prev = buttons.get((i - 1 + count) % count);
+            View next = buttons.get((i + 1) % count);
+            cur.setNextFocusUpId(prev.getId());
+            cur.setNextFocusDownId(next.getId());
+            cur.setNextFocusLeftId(cur.getId());
+            cur.setNextFocusRightId(cur.getId());
         }
 
         LayoutParams panelLp = new LayoutParams(UiUtil.dp(ctx, 340), LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         addView(panel, panelLp);
 
-        firstBtn.requestFocus();
+        this.initialFocusView = buttons.get(0);
+    }
+
+    public View getInitialFocusView() {
+        return initialFocusView;
     }
 
     private View addAction(Context ctx, LinearLayout parent, String label, int qualityMode, OnClickListener listener) {

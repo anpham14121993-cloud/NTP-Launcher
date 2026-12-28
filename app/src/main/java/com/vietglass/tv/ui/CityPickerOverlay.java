@@ -29,6 +29,7 @@ public final class CityPickerOverlay extends FrameLayout {
     private final TextView statusText;
     private final int qualityMode;
     private final Listener listener;
+    private final View initialFocusView;
 
     public CityPickerOverlay(
             final Context ctx,
@@ -39,7 +40,7 @@ public final class CityPickerOverlay extends FrameLayout {
         this.qualityMode = qualityMode;
         this.listener = listener;
 
-        setBackgroundColor(0x88030814);
+        setBackgroundColor(0xA8020612);
         setClickable(true);
         setOnClickListener(new OnClickListener() {
             @Override
@@ -176,7 +177,11 @@ public final class CityPickerOverlay extends FrameLayout {
         populateProvinces(VietnamProvinces.ALL);
 
         addView(panel, new LayoutParams(UiUtil.dp(ctx, 480), LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        autoBtn.requestFocus();
+        this.initialFocusView = autoBtn;
+    }
+
+    public View getInitialFocusView() {
+        return initialFocusView;
     }
 
     private void populateProvinces(VietnamProvinces.Province[] items) {
