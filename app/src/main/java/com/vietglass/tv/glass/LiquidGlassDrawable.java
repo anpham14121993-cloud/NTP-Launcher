@@ -55,6 +55,8 @@ public final class LiquidGlassDrawable extends Drawable {
     private int qualityMode = PrefsStore.GLASS_AUTO;
     private boolean isElevatedPanel = false;
     private boolean isMenuSurface = false;
+    private boolean borderOnly = false;
+    private boolean fillOnly = false;
     private int drawableAlpha = 255;
 
     private Object api33Shader; // Giữ dạng Object để an toàn VerifyError trên API 21–32
@@ -118,6 +120,24 @@ public final class LiquidGlassDrawable extends Drawable {
     public void setMenuSurface(boolean menuSurface) {
         if (this.isMenuSurface != menuSurface) {
             this.isMenuSurface = menuSurface;
+            rebuildShaders();
+            invalidateSelf();
+        }
+    }
+
+    public void setBorderOnly(boolean borderOnly) {
+        if (this.borderOnly != borderOnly) {
+            this.borderOnly = borderOnly;
+            if (borderOnly) this.fillOnly = false;
+            rebuildShaders();
+            invalidateSelf();
+        }
+    }
+
+    public void setFillOnly(boolean fillOnly) {
+        if (this.fillOnly != fillOnly) {
+            this.fillOnly = fillOnly;
+            if (fillOnly) this.borderOnly = false;
             rebuildShaders();
             invalidateSelf();
         }
@@ -291,34 +311,42 @@ public final class LiquidGlassDrawable extends Drawable {
         Rect b = getBounds();
         if (b.isEmpty()) return;
 
-        float inset = outerRimPaint.getStrokeWidth() * 0.5f;
-        rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
+        float outerStroke = outerRimPaint.getStrokeWidth();
+        float innerStroke = innerRimPaint.getStrokeWidth();
+        float pad = Math.max(1.2f * density, outerStroke * 0.5f + 0.8f * density);
+        rect.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad);
 
         int prevFillAlpha = fillPaint.getAlpha();
         if (drawableAlpha < 255) {
             fillPaint.setAlpha(drawableAlpha);
         }
 
-        // Vầng glow nhẹ bên trong mép khi đang focus
-        if (focused || highlighted) {
-            float gInset = 1.6f * density;
-            innerRect.set(rect.left + gInset, rect.top + gInset, rect.right - gInset, rect.bottom - gInset);
-            canvas.drawRoundRect(innerRect, Math.max(0f, cornerRadiusPx - gInset), Math.max(0f, cornerRadiusPx - gInset), glowPaint);
+        if (!borderOnly) {
+            // Thân kính mờ
+            canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, fillPaint);
+
+            // Ánh sáng phản quang dịu (không phủ trắng lên nút menu chưa chọn hoặc panel nền)
+            if (!isElevatedPanel && (!isMenuSurface || focused)) {
+                canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, sheenPaint);
+            }
         }
 
-        // Thân kính mờ
-        canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, fillPaint);
+        if (!fillOnly) {
+            // Vầng glow nhẹ bên trong mép khi đang focus
+            if (focused || highlighted) {
+                float gInset = innerStroke * 0.5f + 1.0f * density;
+                innerRect.set(rect.left + gInset, rect.top + gInset, rect.right - gInset, rect.bottom - gInset);
+                float gr = Math.max(0f, cornerRadiusPx - gInset);
+                canvas.drawRoundRect(innerRect, gr, gr, glowPaint);
+            }
 
-        // Ánh sáng phản quang dịu (không phủ trắng lên nút menu chưa chọn hoặc panel nền)
-        if (!isElevatedPanel && (!isMenuSurface || focused)) {
-            canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, sheenPaint);
+            // Viền ngoài tối + viền trong sáng phản quang (nằm trọn trong bounds, không bao giờ đứt nét)
+            canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, outerRimPaint);
+            float inInset = innerStroke * 0.5f + 0.6f * density;
+            innerRect.set(rect.left + inInset, rect.top + inInset, rect.right - inInset, rect.bottom - inInset);
+            float ir = Math.max(0f, cornerRadiusPx - inInset);
+            canvas.drawRoundRect(innerRect, ir, ir, innerRimPaint);
         }
-
-        // Viền ngoài tối + viền trong sáng phản quang
-        canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, outerRimPaint);
-        float inInset = innerRimPaint.getStrokeWidth() * 0.5f + 0.5f * density;
-        innerRect.set(rect.left + inInset, rect.top + inInset, rect.right - inInset, rect.bottom - inInset);
-        canvas.drawRoundRect(innerRect, Math.max(0f, cornerRadiusPx - inInset), Math.max(0f, cornerRadiusPx - inInset), innerRimPaint);
 
         fillPaint.setAlpha(prevFillAlpha);
     }

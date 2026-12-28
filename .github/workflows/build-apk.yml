@@ -21,18 +21,41 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode permanent release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::KEYSTORE_B64 secret is missing!"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ntp-release.p12"
+          keytool -list -keystore "$RUNNER_TEMP/ntp-release.p12" -storepass "$KEYSTORE_PASSWORD" -storetype PKCS12 | grep -E "Alias|SHA-256|SHA256" || true
+          echo "NTP_KEYSTORE=$RUNNER_TEMP/ntp-release.p12" >> "$GITHUB_ENV"
+
       - name: Run unit tests
         run: |
           chmod +x ./gradlew
           ./gradlew testDebugUnitTest
 
-      - name: Build Release APK (armeabi-v7a)
+      - name: Build signed Release APK (armeabi-v7a)
+        env:
+          NTP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          NTP_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          NTP_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
-      - name: Check hard < 1 MB release APK limit & prepare artifact
+      - name: Verify permanent signature & hard < 1 MB size limit
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/NTP-Launcher-armeabi-v7a-release.apk
+          CERT_INFO=$(keytool -printcert -jarfile dist/NTP-Launcher-armeabi-v7a-release.apk)
+          echo "$CERT_INFO" | grep -E "Owner:|SHA256:" || true
+          if echo "$CERT_INFO" | grep -q "Android Debug"; then
+            echo "::error::Release APK was signed with debug key instead of permanent release keystore!"
+            exit 1
+          fi
           SIZE=$(stat -c%s dist/NTP-Launcher-armeabi-v7a-release.apk)
           KB=$(( (SIZE + 1023) / 1024 ))
           echo "### NTP Launcher APK Size Report" >> "$GITHUB_STEP_SUMMARY"
@@ -42,7 +65,7 @@ jobs:
             echo "::error::Release APK exceeded 1 MB limit (${SIZE} bytes)!"
             exit 1
           fi
-          echo "Size gate PASSED (< 1 MB)."
+          echo "Signature & size gate PASSED."
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4

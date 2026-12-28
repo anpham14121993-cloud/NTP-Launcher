@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +14,7 @@ import java.util.Set;
 public final class PrefsStore {
     private static final String PREF_NAME = "vietglass_prefs";
 
-    private static final String KEY_FAVORITES = "favorites";
+    private static final String KEY_APP_ORDER = "app_order";
     private static final String KEY_HIDDEN = "hidden";
     private static final String KEY_HOME_OVERRIDE = "home_override";
     private static final String KEY_HOME_DOUBLE = "home_double";
@@ -25,8 +24,6 @@ public final class PrefsStore {
     private static final String KEY_GLASS_QUALITY = "glass_quality";
     private static final String KEY_COLUMNS = "columns";
     private static final String KEY_SHOW_LABELS = "show_labels";
-    private static final String KEY_SHOW_SIDELOAD = "show_sideload";
-    private static final String KEY_MERGE_SIDELOAD = "merge_sideload";
     private static final String KEY_CLOCK_24H = "clock_24h";
     private static final String KEY_SHOW_LUNAR = "show_lunar";
     private static final String KEY_USE_FAHRENHEIT = "use_fahrenheit";
@@ -56,8 +53,8 @@ public final class PrefsStore {
         this.sp = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
-    public List<String> getFavorites() {
-        String raw = sp.getString(KEY_FAVORITES, "");
+    public List<String> getAppOrder() {
+        String raw = sp.getString(KEY_APP_ORDER, "");
         List<String> out = new ArrayList<String>();
         if (raw != null && !raw.trim().isEmpty()) {
             for (String s : raw.split(",")) {
@@ -70,13 +67,13 @@ public final class PrefsStore {
         return out;
     }
 
-    public void setFavorites(List<String> pkgs) {
+    public void setAppOrder(List<String> pkgs) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < pkgs.size(); i++) {
             if (i > 0) sb.append(',');
             sb.append(pkgs.get(i));
         }
-        sp.edit().putString(KEY_FAVORITES, sb.toString()).apply();
+        sp.edit().putString(KEY_APP_ORDER, sb.toString()).apply();
     }
 
     public Set<String> getHidden() {
@@ -154,22 +151,6 @@ public final class PrefsStore {
         sp.edit().putBoolean(KEY_SHOW_LABELS, show).apply();
     }
 
-    public boolean isShowSideload() {
-        return sp.getBoolean(KEY_SHOW_SIDELOAD, true);
-    }
-
-    public void setShowSideload(boolean show) {
-        sp.edit().putBoolean(KEY_SHOW_SIDELOAD, show).apply();
-    }
-
-    public boolean isMergeSideload() {
-        return sp.getBoolean(KEY_MERGE_SIDELOAD, false);
-    }
-
-    public void setMergeSideload(boolean merge) {
-        sp.edit().putBoolean(KEY_MERGE_SIDELOAD, merge).apply();
-    }
-
     public boolean isClock24h() {
         return sp.getBoolean(KEY_CLOCK_24H, true);
     }
@@ -217,14 +198,5 @@ public final class PrefsStore {
 
     public void setWeatherCacheJson(String json) {
         sp.edit().putString(KEY_WEATHER_CACHE, json == null ? "" : json).apply();
-    }
-
-    public static List<String> defaultSuggestedFavorites() {
-        return Arrays.asList(
-            "com.google.android.youtube.tv",
-            "com.netflix.ninja",
-            "com.fpt.play",
-            "com.vtv.vtvgo"
-        );
     }
 }

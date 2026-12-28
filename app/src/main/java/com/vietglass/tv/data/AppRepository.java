@@ -1,14 +1,15 @@
 package com.vietglass.tv.data;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,8 +29,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Quét ứng dụng TV & ứng dụng cài ngoài (Sideload), kèm bộ nhớ đệm icon/banner LruCache
- * giới hạn chặt 12 MB cho TV Box 32-bit cấu hình thấp.
+ * Quét ứng dụng Android TV (Leanback) và tải banner/icon đầy đủ, luôn render sang Bitmap ARGB_8888
+ * phần mềm và kiểm tra pixel hiển thị để không bao giờ bị mất icon hay ô trắng/đen rỗng.
  */
 public final class AppRepository {
     public interface LoadCallback {
@@ -81,32 +82,17 @@ public final class AppRepository {
         String selfPkg = appContext.getPackageName();
         Map<String, AppInfo> map = new LinkedHashMap<String, AppInfo>();
 
-        // 1. Ứng dụng Android TV (Leanback)
+        // Ưu tiên chỉ lấy ứng dụng Android TV (Leanback)
         Intent tvIntent = new Intent(Intent.ACTION_MAIN);
         tvIntent.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> tvList = safeQuery(tvIntent);
-        for (ResolveInfo ri : tvList) {
-            if (ri.activityInfo == null) continue;
-            String pkg = ri.activityInfo.packageName;
-            if (selfPkg.equals(pkg) || map.containsKey(pkg)) continue;
-            ApplicationInfo ai = ri.activityInfo.applicationInfo;
-            String label = safeLabel(ri, pkg);
-            boolean sys = ai != null && (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            map.put(pkg, new AppInfo(pkg, label, true, sys, ai));
-        }
+        List<ResolveInfo> list = safeQuery(tvIntent);
+        addResolveInfos(list, selfPkg, map);
 
-        // 2. Ứng dụng cài ngoài / điện thoại (Sideload)
-        Intent stdIntent = new Intent(Intent.ACTION_MAIN);
-        stdIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> stdList = safeQuery(stdIntent);
-        for (ResolveInfo ri : stdList) {
-            if (ri.activityInfo == null) continue;
-            String pkg = ri.activityInfo.packageName;
-            if (selfPkg.equals(pkg) || map.containsKey(pkg)) continue;
-            ApplicationInfo ai = ri.activityInfo.applicationInfo;
-            String label = safeLabel(ri, pkg);
-            boolean sys = ai != null && (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            map.put(pkg, new AppInfo(pkg, label, false, sys, ai));
+        // Chỉ dự phòng CATEGORY_LAUNCHER nếu máy không có ứng dụng Leanback nào (TV Box AOSP cũ)
+        if (map.isEmpty()) {
+            Intent stdIntent = new Intent(Intent.ACTION_MAIN);
+            stdIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            addResolveInfos(safeQuery(stdIntent), selfPkg, map);
         }
 
         List<AppInfo> result = new ArrayList<AppInfo>(map.values());
@@ -118,6 +104,20 @@ public final class AppRepository {
             }
         });
         return result;
+    }
+
+    private void addResolveInfos(List<ResolveInfo> list, String selfPkg, Map<String, AppInfo> map) {
+        for (ResolveInfo ri : list) {
+            ActivityInfo act = ri.activityInfo;
+            if (act == null) continue;
+            String pkg = act.packageName;
+            if (pkg == null || selfPkg.equals(pkg) || map.containsKey(pkg)) continue;
+            ApplicationInfo ai = act.applicationInfo;
+            ComponentName cn = new ComponentName(pkg, act.name);
+            String label = safeLabel(ri, pkg);
+            boolean sys = ai != null && (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            map.put(pkg, new AppInfo(pkg, cn, label, sys, act, ai));
+        }
     }
 
     private List<ResolveInfo> safeQuery(Intent intent) {
@@ -153,43 +153,61 @@ public final class AppRepository {
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                Drawable drawable = null;
+                Bitmap bmp = null;
                 boolean isBanner = false;
-                try {
-                    drawable = pm.getApplicationBanner(pkg);
-                    if (drawable != null) {
+
+                // Bước A: Thử đầy đủ chuỗi banner chuẩn Android TV (chỉ nhận tỉ lệ ngang hợp lệ & có pixel hiển thị)
+                Drawable[] bannerCandidates = new Drawable[4];
+                bannerCandidates[0] = safeGetActivityBanner(info.componentName);
+                bannerCandidates[1] = safeGetApplicationBanner(pkg);
+                bannerCandidates[2] = safeLoadActivityBanner(info.activityInfo);
+                bannerCandidates[3] = safeLoadApplicationBanner(info.applicationInfo);
+
+                for (Drawable d : bannerCandidates) {
+                    if (d == null) continue;
+                    int iw = d.getIntrinsicWidth();
+                    int ih = d.getIntrinsicHeight();
+                    if (iw > 0 && ih > 0 && iw <= ih * 1.15f) {
+                        continue; // Bỏ qua drawable vuông/dọc không phải banner TV
+                    }
+                    Bitmap candidate = renderSoftwareBitmap(d, 320, 180);
+                    if (candidate != null && hasVisiblePixels(candidate)) {
+                        bmp = candidate;
                         isBanner = true;
-                    }
-                } catch (Exception ignored) {
-                }
-                if (drawable == null && info.applicationInfo != null) {
-                    try {
-                        drawable = info.applicationInfo.loadBanner(pm);
-                        if (drawable != null) {
-                            isBanner = true;
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-                if (drawable == null) {
-                    try {
-                        drawable = pm.getApplicationIcon(pkg);
-                    } catch (Exception ignored) {
+                        break;
+                    } else if (candidate != null && !candidate.isRecycled()) {
+                        candidate.recycle();
                     }
                 }
 
-                Bitmap bmp = null;
-                if (drawable != null) {
-                    int targetW = isBanner ? 320 : 128;
-                    int targetH = isBanner ? 180 : 128;
-                    bmp = drawableToBitmap(drawable, targetW, targetH);
+                // Bước B: Nếu không có banner hợp lệ -> thử đầy đủ chuỗi icon chuẩn (luôn render phần mềm ARGB_8888)
+                if (bmp == null) {
+                    Drawable[] iconCandidates = new Drawable[5];
+                    iconCandidates[0] = safeGetActivityIcon(info.componentName);
+                    iconCandidates[1] = safeLoadActivityIcon(info.activityInfo);
+                    iconCandidates[2] = safeGetApplicationIcon(pkg);
+                    iconCandidates[3] = safeLoadApplicationIcon(info.applicationInfo);
+                    iconCandidates[4] = safeDefaultIcon();
+
+                    for (Drawable d : iconCandidates) {
+                        if (d == null) continue;
+                        Bitmap candidate = renderSoftwareBitmap(d, 144, 144);
+                        if (candidate != null && hasVisiblePixels(candidate)) {
+                            bmp = candidate;
+                            isBanner = false;
+                            break;
+                        } else if (candidate != null && !candidate.isRecycled()) {
+                            candidate.recycle();
+                        }
+                    }
                 }
-                int accent = bmp != null ? extractAccentColor(bmp) : 0xFF38BDF8;
+
+                int accent = bmp != null ? extractAccentColor(bmp) : 0xFF0EA5E9;
                 if (bmp != null) {
                     bitmapCache.put(pkg, bmp);
+                    isBannerMap.put(pkg, isBanner);
+                    accentColorMap.put(pkg, accent);
                 }
-                isBannerMap.put(pkg, isBanner);
-                accentColorMap.put(pkg, accent);
 
                 final Bitmap finalBmp = bmp;
                 final boolean finalBanner = isBanner;
@@ -204,11 +222,133 @@ public final class AppRepository {
         });
     }
 
-    public boolean launchApp(String packageName) {
+    private Drawable safeGetActivityBanner(ComponentName cn) {
         try {
-            Intent intent = pm.getLeanbackLaunchIntentForPackage(packageName);
+            return cn != null ? pm.getActivityBanner(cn) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeGetApplicationBanner(String pkg) {
+        try {
+            return pm.getApplicationBanner(pkg);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeLoadActivityBanner(ActivityInfo ai) {
+        try {
+            return ai != null ? ai.loadBanner(pm) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeLoadApplicationBanner(ApplicationInfo ai) {
+        try {
+            return ai != null ? ai.loadBanner(pm) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeGetActivityIcon(ComponentName cn) {
+        try {
+            return cn != null ? pm.getActivityIcon(cn) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeLoadActivityIcon(ActivityInfo ai) {
+        try {
+            return ai != null ? ai.loadIcon(pm) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeGetApplicationIcon(String pkg) {
+        try {
+            return pm.getApplicationIcon(pkg);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeLoadApplicationIcon(ApplicationInfo ai) {
+        try {
+            return ai != null ? ai.loadIcon(pm) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Drawable safeDefaultIcon() {
+        try {
+            return pm.getDefaultActivityIcon();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Luôn vẽ drawable ra Bitmap ARGB_8888 phần mềm mới để tránh lỗi HARDWARE bitmap,
+     * AdaptiveIconDrawable, VectorDrawable và LayerDrawable trên Android 8–15.
+     */
+    private static Bitmap renderSoftwareBitmap(Drawable drawable, int targetW, int targetH) {
+        try {
+            int w = targetW;
+            int h = targetH;
+            int iw = drawable.getIntrinsicWidth();
+            int ih = drawable.getIntrinsicHeight();
+            if (iw > 0 && ih > 0) {
+                float scale = Math.min((float) targetW / iw, (float) targetH / ih);
+                w = Math.max(1, Math.round(iw * scale));
+                h = Math.max(1, Math.round(ih * scale));
+            }
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
+            drawable.setBounds(0, 0, w, h);
+            drawable.draw(canvas);
+            return out;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Quét lưới 8×8 kiểm tra drawable thực sự có pixel hiển thị (loại bỏ banner/icon trong suốt rỗng).
+     */
+    private static boolean hasVisiblePixels(Bitmap bmp) {
+        int w = bmp.getWidth();
+        int h = bmp.getHeight();
+        if (w <= 0 || h <= 0) return false;
+        int steps = 8;
+        for (int iy = 0; iy < steps; iy++) {
+            int y = Math.min(h - 1, (iy * h) / steps + h / (steps * 2));
+            for (int ix = 0; ix < steps; ix++) {
+                int x = Math.min(w - 1, (ix * w) / steps + w / (steps * 2));
+                if (Color.alpha(bmp.getPixel(x, y)) > 24) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean launchApp(AppInfo info) {
+        try {
+            Intent intent = pm.getLeanbackLaunchIntentForPackage(info.packageName);
             if (intent == null) {
-                intent = pm.getLaunchIntentForPackage(packageName);
+                intent = pm.getLaunchIntentForPackage(info.packageName);
+            }
+            if (intent == null && info.componentName != null) {
+                intent = new Intent(Intent.ACTION_MAIN);
+                intent.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+                intent.setComponent(info.componentName);
             }
             if (intent != null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -236,28 +376,6 @@ public final class AppRepository {
         executor.shutdownNow();
     }
 
-    private static Bitmap drawableToBitmap(Drawable drawable, int targetW, int targetH) {
-        if (drawable instanceof BitmapDrawable) {
-            Bitmap b = ((BitmapDrawable) drawable).getBitmap();
-            if (b != null && !b.isRecycled()) {
-                if (b.getWidth() > targetW * 1.5f || b.getHeight() > targetH * 1.5f) {
-                    float scale = Math.min((float) targetW / b.getWidth(), (float) targetH / b.getHeight());
-                    int nw = Math.max(1, Math.round(b.getWidth() * scale));
-                    int nh = Math.max(1, Math.round(b.getHeight() * scale));
-                    return Bitmap.createScaledBitmap(b, nw, nh, true);
-                }
-                return b;
-            }
-        }
-        int w = drawable.getIntrinsicWidth() > 0 ? Math.min(drawable.getIntrinsicWidth(), targetW) : targetW;
-        int h = drawable.getIntrinsicHeight() > 0 ? Math.min(drawable.getIntrinsicHeight(), targetH) : targetH;
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(out);
-        drawable.setBounds(0, 0, w, h);
-        drawable.draw(canvas);
-        return out;
-    }
-
     private static int extractAccentColor(Bitmap bmp) {
         try {
             Bitmap tiny = Bitmap.createScaledBitmap(bmp, 8, 8, true);
@@ -271,7 +389,6 @@ public final class AppRepository {
                     int r = Color.red(px);
                     int g = Color.green(px);
                     int b = Color.blue(px);
-                    // Bỏ qua điểm ảnh quá tối/quá trắng để lấy màu đặc trưng đẹp
                     int lum = (r * 299 + g * 587 + b * 114) / 1000;
                     if (lum < 25 || lum > 240) continue;
                     rSum += r;
@@ -284,14 +401,14 @@ public final class AppRepository {
                 tiny.recycle();
             }
             if (count == 0) {
-                return 0xFF38BDF8;
+                return 0xFF0EA5E9;
             }
             int r = (int) (rSum / count);
             int g = (int) (gSum / count);
             int b = (int) (bSum / count);
             return Color.argb(255, r, g, b);
         } catch (Exception e) {
-            return 0xFF38BDF8;
+            return 0xFF0EA5E9;
         }
     }
 }

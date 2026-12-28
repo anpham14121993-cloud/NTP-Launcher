@@ -18,13 +18,9 @@
     <string name="btn_cancel">Hủy</string>
 
     <!-- Mục chính -->
-    <string name="section_favorites">Yêu thích</string>
-    <string name="section_tv_apps">Ứng dụng TV</string>
-    <string name="section_sideload_apps">Ứng dụng cài ngoài</string>
-    <string name="section_all_apps">Tất cả ứng dụng</string>
-    <string name="empty_favorites_hint">Nhấn giữ OK hoặc phím Menu trên ứng dụng để ghim vào Yêu thích</string>
+    <string name="section_apps">Ứng dụng</string>
     <string name="loading_apps">Đang tải danh sách ứng dụng…</string>
-    <string name="reorder_mode_hint">Chế độ di chuyển: Dùng phím Trái / Phải để đổi vị trí · OK hoặc Quay lại để lưu</string>
+    <string name="reorder_mode_hint">Chế độ di chuyển: Dùng phím mũi tên để đổi vị trí · OK hoặc Quay lại để lưu</string>
 
     <!-- Thanh trạng thái trên -->
     <string name="net_wifi">Wi-Fi</string>
@@ -116,7 +112,7 @@
     <string name="pref_reload_apps">Quét lại danh sách ứng dụng</string>
 
     <string name="pref_open_tv_settings">Mở Cài đặt Android TV</string>
-    <string name="pref_app_info">NTP Launcher v1.0.0\nBản 32-bit (armeabi-v7a) · Không thư viện ngoài</string>
+    <string name="pref_app_info">NTP Launcher v1.0.1\nBản 32-bit (armeabi-v7a) · Hỗ trợ cập nhật cài đè</string>
 
     <!-- Trạng thái & Thông báo -->
     <string name="state_on">Bật</string>

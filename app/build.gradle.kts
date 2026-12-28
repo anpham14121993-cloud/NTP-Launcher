@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
 }
 
+val releaseKeystorePath: String? = System.getenv("NTP_KEYSTORE")
+val hasReleaseKeystore = !releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()
+
 android {
     namespace = "com.vietglass.tv"
     compileSdk = 35
@@ -10,8 +13,8 @@ android {
         applicationId = "com.ntp.launcher"
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         ndk {
             abiFilters += listOf("armeabi-v7a")
@@ -27,6 +30,18 @@ android {
         includeInBundle = false
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storeType = "PKCS12"
+                storePassword = System.getenv("NTP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NTP_KEY_ALIAS")
+                keyPassword = System.getenv("NTP_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -39,7 +54,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false

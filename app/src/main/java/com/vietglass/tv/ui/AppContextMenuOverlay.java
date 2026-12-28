@@ -21,7 +21,6 @@ import java.util.List;
 public final class AppContextMenuOverlay extends FrameLayout {
     public interface Listener {
         void onOpen(AppInfo app);
-        void onToggleFavorite(AppInfo app);
         void onStartMove(AppInfo app);
         void onHide(AppInfo app);
         void onAppInfo(AppInfo app);
@@ -34,7 +33,6 @@ public final class AppContextMenuOverlay extends FrameLayout {
     public AppContextMenuOverlay(
             Context ctx,
             final AppInfo app,
-            boolean isFavorite,
             int qualityMode,
             final Listener listener) {
         super(ctx);
@@ -77,21 +75,12 @@ public final class AppContextMenuOverlay extends FrameLayout {
                 listener.onOpen(app);
             }
         }));
-        buttons.add(addAction(ctx, panel, ctx.getString(isFavorite ? R.string.menu_unpin : R.string.menu_pin), qualityMode,
-            new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    listener.onToggleFavorite(app);
-                }
-            }));
-        if (isFavorite) {
-            buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_move), qualityMode, new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    listener.onStartMove(app);
-                }
-            }));
-        }
+        buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_move), qualityMode, new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                listener.onStartMove(app);
+            }
+        }));
         buttons.add(addAction(ctx, panel, ctx.getString(R.string.menu_hide), qualityMode, new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -113,7 +102,6 @@ public final class AppContextMenuOverlay extends FrameLayout {
             }));
         }
 
-        // Gắn ID & khóa chặt vòng lặp D-pad Lên/Xuống/Trái/Phải trong menu
         int count = buttons.size();
         for (int i = 0; i < count; i++) {
             buttons.get(i).setId(View.generateViewId());

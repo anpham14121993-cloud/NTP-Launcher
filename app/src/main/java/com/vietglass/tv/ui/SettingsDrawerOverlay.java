@@ -33,12 +33,10 @@ public final class SettingsDrawerOverlay extends FrameLayout {
         void onCycleGlassQuality();
         void onCycleColumns();
         void onToggleLabels();
-        void onToggleMergeSideload();
         void onOpenCityPicker();
         void onToggleTempUnit();
         void onToggleClock24h();
         void onToggleLunar();
-        void onToggleShowSideload();
         void onUnhideApp(AppInfo app);
         void onReloadApps();
         void onOpenTvSettings();
@@ -58,12 +56,10 @@ public final class SettingsDrawerOverlay extends FrameLayout {
     private final UiUtil.SettingRow rowGlassQuality;
     private final UiUtil.SettingRow rowColumns;
     private final UiUtil.SettingRow rowShowLabels;
-    private final UiUtil.SettingRow rowMergeSideload;
     private final UiUtil.SettingRow rowCity;
     private final UiUtil.SettingRow rowTempUnit;
     private final UiUtil.SettingRow rowClock24h;
     private final UiUtil.SettingRow rowLunar;
-    private final UiUtil.SettingRow rowShowSideload;
 
     private final TextView hiddenHeader;
     private final LinearLayout hiddenContainer;
@@ -203,14 +199,6 @@ public final class SettingsDrawerOverlay extends FrameLayout {
                     listener.onToggleLabels();
                 }
             });
-        rowMergeSideload = addRow(ctx, content, ctx.getString(R.string.pref_merge_sideload),
-            ctx.getString(prefs.isMergeSideload() ? R.string.state_on : R.string.state_off), qualityMode,
-            new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    listener.onToggleMergeSideload();
-                }
-            });
 
         // 3. Ngày giờ & Thời tiết
         addSectionHeader(ctx, content, ctx.getString(R.string.settings_sec_datetime_weather));
@@ -249,14 +237,6 @@ public final class SettingsDrawerOverlay extends FrameLayout {
 
         // 4. Quản lý ứng dụng
         addSectionHeader(ctx, content, ctx.getString(R.string.settings_sec_apps));
-        rowShowSideload = addRow(ctx, content, ctx.getString(R.string.pref_show_sideload),
-            ctx.getString(prefs.isShowSideload() ? R.string.state_on : R.string.state_off), qualityMode,
-            new OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    listener.onToggleShowSideload();
-                }
-            });
         addRow(ctx, content, ctx.getString(R.string.pref_reload_apps), "", qualityMode,
             new OnClickListener() {
                 @Override
@@ -351,12 +331,10 @@ public final class SettingsDrawerOverlay extends FrameLayout {
         rowGlassQuality.setValue(glassLabel(ctx, qualityMode));
         rowColumns.setValue(ctx.getString(R.string.pref_columns_val, prefs.getGridColumns()));
         rowShowLabels.setValue(ctx.getString(prefs.isShowLabels() ? R.string.state_on : R.string.state_off));
-        rowMergeSideload.setValue(ctx.getString(prefs.isMergeSideload() ? R.string.state_on : R.string.state_off));
         rowCity.setValue(prefs.getSelectedCity().name);
         rowTempUnit.setValue(prefs.isUseFahrenheit() ? "°F" : "°C");
         rowClock24h.setValue(ctx.getString(prefs.isClock24h() ? R.string.clock_24h : R.string.clock_12h));
         rowLunar.setValue(ctx.getString(prefs.isShowLunar() ? R.string.state_on : R.string.state_off));
-        rowShowSideload.setValue(ctx.getString(prefs.isShowSideload() ? R.string.state_on : R.string.state_off));
     }
 
     /**

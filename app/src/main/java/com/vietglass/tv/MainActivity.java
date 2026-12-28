@@ -20,7 +20,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -81,7 +80,6 @@ public final class MainActivity extends Activity {
     private WeatherModels.WeatherData weatherData;
     private String reorderingPkg = null;
     private boolean receiversRegistered = false;
-    private boolean defaultsSeeded = false;
 
     private final BroadcastReceiver systemReceiver = new BroadcastReceiver() {
         @Override
@@ -482,31 +480,37 @@ public final class MainActivity extends Activity {
                 for (AppInfo info : apps) {
                     appMap.put(info.packageName, info);
                 }
-                if (!defaultsSeeded && prefs.getFavorites().isEmpty()) {
-                    defaultsSeeded = true;
-                    List<String> seeded = new ArrayList<String>();
-                    for (String pkg : PrefsStore.defaultSuggestedFavorites()) {
-                        if (appMap.containsKey(pkg)) {
-                            seeded.add(pkg);
-                        }
-                    }
-                    if (!seeded.isEmpty()) {
-                        prefs.setFavorites(seeded);
-                    }
-                }
                 renderApps(null);
             }
         });
     }
 
+    private List<AppInfo> getOrderedVisibleApps() {
+        Set<String> hidden = prefs.getHidden();
+        List<String> savedOrder = prefs.getAppOrder();
+        List<AppInfo> ordered = new ArrayList<AppInfo>();
+        Map<String, Boolean> added = new HashMap<String, Boolean>();
+
+        for (String pkg : savedOrder) {
+            AppInfo a = appMap.get(pkg);
+            if (a != null && !hidden.contains(pkg) && !added.containsKey(pkg)) {
+                ordered.add(a);
+                added.put(pkg, Boolean.TRUE);
+            }
+        }
+        for (AppInfo a : allApps) {
+            if (!hidden.contains(a.packageName) && !added.containsKey(a.packageName)) {
+                ordered.add(a);
+                added.put(a.packageName, Boolean.TRUE);
+            }
+        }
+        return ordered;
+    }
+
     private void renderApps(String focusPkg) {
         contentColumn.removeAllViews();
 
-        Set<String> hidden = prefs.getHidden();
-        List<String> favOrder = prefs.getFavorites();
         boolean showLabels = prefs.isShowLabels();
-        boolean showSideload = prefs.isShowSideload();
-        boolean mergeSideload = prefs.isMergeSideload();
         int cols = prefs.getGridColumns();
         int qMode = prefs.getGlassQuality();
 
@@ -515,85 +519,15 @@ public final class MainActivity extends Activity {
         int gap = UiUtil.dp(this, 16);
         int cardW = Math.max(UiUtil.dp(this, 120), (usableW - gap * (cols - 1)) / cols);
 
-        List<AppInfo> favorites = new ArrayList<AppInfo>();
-        for (String pkg : favOrder) {
-            AppInfo a = appMap.get(pkg);
-            if (a != null && !hidden.contains(pkg)) {
-                favorites.add(a);
-            }
-        }
-
-        List<AppInfo> tvApps = new ArrayList<AppInfo>();
-        List<AppInfo> sideloadApps = new ArrayList<AppInfo>();
-        for (AppInfo a : allApps) {
-            if (hidden.contains(a.packageName)) continue;
-            if (a.isTvApp) {
-                tvApps.add(a);
-            } else if (showSideload) {
-                if (mergeSideload) {
-                    tvApps.add(a);
-                } else {
-                    sideloadApps.add(a);
-                }
-            }
-        }
-
+        List<AppInfo> visibleApps = getOrderedVisibleApps();
         View viewToFocus = null;
         View firstAvailable = null;
 
-        // 1. Hàng Yêu thích (Dock ngang)
-        addSectionTitle(getString(R.string.section_favorites), false);
-        if (favorites.isEmpty()) {
-            TextView hint = UiUtil.makeText(this, getString(R.string.empty_favorites_hint), 13.5f, 0xFF94A3B8, false);
-            hint.setPadding(UiUtil.dp(this, 4), UiUtil.dp(this, 4), 0, UiUtil.dp(this, 14));
-            contentColumn.addView(hint);
-        } else {
-            HorizontalScrollView hsv = new HorizontalScrollView(this);
-            hsv.setHorizontalScrollBarEnabled(false);
-            hsv.setClipChildren(false);
-            hsv.setClipToPadding(false);
-            int hPad = UiUtil.dp(this, 6);
-            hsv.setPadding(hPad, UiUtil.dp(this, 6), hPad, UiUtil.dp(this, 10));
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setClipChildren(false);
-            row.setClipToPadding(false);
-
-            for (int i = 0; i < favorites.size(); i++) {
-                AppInfo app = favorites.get(i);
-                AppCardView card = buildCard(app, cardW, showLabels, true, qMode);
-                if (app.packageName.equals(reorderingPkg)) {
-                    card.setReorderActive(true);
-                }
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-                if (i > 0) lp.leftMargin = gap;
-                row.addView(card, lp);
-                if (firstAvailable == null) firstAvailable = card.getFocusableView();
-                if (focusPkg != null && focusPkg.equals(app.packageName)) {
-                    viewToFocus = card.getFocusableView();
-                }
-            }
-            hsv.addView(row);
-            contentColumn.addView(hsv);
-        }
-
-        // 2. Lưới Ứng dụng TV (hoặc gộp tất cả)
-        if (!tvApps.isEmpty()) {
-            addSectionTitle(getString(mergeSideload ? R.string.section_all_apps : R.string.section_tv_apps), true);
-            View[] focusRefs = addAppGrid(tvApps, favOrder, cardW, gap, cols, showLabels, qMode, focusPkg);
-            if (firstAvailable == null) firstAvailable = focusRefs[0];
-            if (viewToFocus == null) viewToFocus = focusRefs[1];
-        }
-
-        // 3. Lưới Ứng dụng cài ngoài (Sideload)
-        if (!mergeSideload && showSideload && !sideloadApps.isEmpty()) {
-            addSectionTitle(getString(R.string.section_sideload_apps), true);
-            View[] focusRefs = addAppGrid(sideloadApps, favOrder, cardW, gap, cols, showLabels, qMode, focusPkg);
-            if (firstAvailable == null) firstAvailable = focusRefs[0];
-            if (viewToFocus == null) viewToFocus = focusRefs[1];
+        addSectionTitle(getString(R.string.section_apps), false);
+        if (!visibleApps.isEmpty()) {
+            View[] focusRefs = addAppGrid(visibleApps, cardW, gap, cols, showLabels, qMode, focusPkg);
+            firstAvailable = focusRefs[0];
+            viewToFocus = focusRefs[1];
         }
 
         if (overlayHost.getVisibility() != View.VISIBLE) {
@@ -618,7 +552,6 @@ public final class MainActivity extends Activity {
 
     private View[] addAppGrid(
             List<AppInfo> apps,
-            List<String> favOrder,
             int cardW,
             int gap,
             int cols,
@@ -638,7 +571,10 @@ public final class MainActivity extends Activity {
                 int idx = i + c;
                 if (idx >= total) break;
                 AppInfo app = apps.get(idx);
-                AppCardView card = buildCard(app, cardW, showLabels, favOrder.contains(app.packageName), qMode);
+                AppCardView card = buildCard(app, cardW, showLabels, qMode);
+                if (app.packageName.equals(reorderingPkg)) {
+                    card.setReorderActive(true);
+                }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
                 );
@@ -658,12 +594,12 @@ public final class MainActivity extends Activity {
         return new View[]{first, target};
     }
 
-    private AppCardView buildCard(AppInfo app, int cardW, boolean showLabels, boolean isFav, int qMode) {
-        final AppCardView card = new AppCardView(this, app, cardW, showLabels, isFav, qMode,
+    private AppCardView buildCard(AppInfo app, int cardW, boolean showLabels, int qMode) {
+        final AppCardView card = new AppCardView(this, app, cardW, showLabels, qMode,
             new AppCardView.Listener() {
                 @Override
                 public void onAppClicked(AppInfo info) {
-                    if (!appRepo.launchApp(info.packageName)) {
+                    if (!appRepo.launchApp(info)) {
                         Toast.makeText(MainActivity.this, R.string.toast_cannot_open_app, Toast.LENGTH_SHORT).show();
                     }
                 }
@@ -681,18 +617,27 @@ public final class MainActivity extends Activity {
                         renderApps(info.packageName);
                         return true;
                     }
-                    List<String> favs = prefs.getFavorites();
-                    int idx = favs.indexOf(info.packageName);
+                    List<AppInfo> ordered = getOrderedVisibleApps();
+                    List<String> orderPkgs = new ArrayList<String>(ordered.size());
+                    for (AppInfo a : ordered) {
+                        orderPkgs.add(a.packageName);
+                    }
+                    int idx = orderPkgs.indexOf(info.packageName);
                     if (idx < 0) return false;
+                    int cols = prefs.getGridColumns();
                     int newIdx = idx;
                     if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && idx > 0) {
                         newIdx = idx - 1;
-                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && idx < favs.size() - 1) {
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && idx < orderPkgs.size() - 1) {
                         newIdx = idx + 1;
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && idx - cols >= 0) {
+                        newIdx = idx - cols;
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && idx + cols < orderPkgs.size()) {
+                        newIdx = idx + cols;
                     }
                     if (newIdx != idx) {
-                        Collections.swap(favs, idx, newIdx);
-                        prefs.setFavorites(favs);
+                        Collections.swap(orderPkgs, idx, newIdx);
+                        prefs.setAppOrder(orderPkgs);
                         renderApps(info.packageName);
                     }
                     return true;
@@ -751,30 +696,14 @@ public final class MainActivity extends Activity {
     }
 
     private void showAppContextMenu(final AppInfo app) {
-        boolean isFav = prefs.getFavorites().contains(app.packageName);
-        AppContextMenuOverlay overlay = new AppContextMenuOverlay(this, app, isFav, prefs.getGlassQuality(),
+        AppContextMenuOverlay overlay = new AppContextMenuOverlay(this, app, prefs.getGlassQuality(),
             new AppContextMenuOverlay.Listener() {
                 @Override
                 public void onOpen(AppInfo a) {
                     dismissOverlay();
-                    if (!appRepo.launchApp(a.packageName)) {
+                    if (!appRepo.launchApp(a)) {
                         Toast.makeText(MainActivity.this, R.string.toast_cannot_open_app, Toast.LENGTH_SHORT).show();
                     }
-                }
-
-                @Override
-                public void onToggleFavorite(AppInfo a) {
-                    dismissOverlay();
-                    List<String> favs = prefs.getFavorites();
-                    if (favs.contains(a.packageName)) {
-                        favs.remove(a.packageName);
-                        Toast.makeText(MainActivity.this, R.string.toast_unpinned, Toast.LENGTH_SHORT).show();
-                    } else {
-                        favs.add(a.packageName);
-                        Toast.makeText(MainActivity.this, R.string.toast_pinned, Toast.LENGTH_SHORT).show();
-                    }
-                    prefs.setFavorites(favs);
-                    renderApps(a.packageName);
                 }
 
                 @Override
@@ -988,13 +917,6 @@ public final class MainActivity extends Activity {
                 }
 
                 @Override
-                public void onToggleMergeSideload() {
-                    prefs.setMergeSideload(!prefs.isMergeSideload());
-                    renderApps(null);
-                    refreshDrawerInPlace();
-                }
-
-                @Override
                 public void onOpenCityPicker() {
                     showCityPicker();
                 }
@@ -1017,13 +939,6 @@ public final class MainActivity extends Activity {
                 public void onToggleLunar() {
                     prefs.setShowLunar(!prefs.isShowLunar());
                     updateClockAndBackdrop();
-                    refreshDrawerInPlace();
-                }
-
-                @Override
-                public void onToggleShowSideload() {
-                    prefs.setShowSideload(!prefs.isShowSideload());
-                    renderApps(null);
                     refreshDrawerInPlace();
                 }
 
