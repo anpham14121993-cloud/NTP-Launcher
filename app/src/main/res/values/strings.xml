@@ -112,7 +112,7 @@
     <string name="pref_reload_apps">Quét lại danh sách ứng dụng</string>
 
     <string name="pref_open_tv_settings">Mở Cài đặt Android TV</string>
-    <string name="pref_app_info">NTP Launcher v1.0.2\nBản 32-bit (armeabi-v7a) · Hỗ trợ cập nhật cài đè</string>
+    <string name="pref_app_info">NTP Launcher v1.0.3\nBản 32-bit (armeabi-v7a) · Hỗ trợ cập nhật cài đè</string>
 
     <!-- Trạng thái & Thông báo -->
     <string name="state_on">Bật</string>

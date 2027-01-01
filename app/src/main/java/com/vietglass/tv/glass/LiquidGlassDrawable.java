@@ -55,6 +55,7 @@ public final class LiquidGlassDrawable extends Drawable {
     private int qualityMode = PrefsStore.GLASS_AUTO;
     private boolean isElevatedPanel = false;
     private boolean isMenuSurface = false;
+    private boolean isDockSurface = false;
     private boolean borderOnly = false;
     private boolean fillOnly = false;
     private int drawableAlpha = 255;
@@ -125,6 +126,14 @@ public final class LiquidGlassDrawable extends Drawable {
         }
     }
 
+    public void setDockSurface(boolean dockSurface) {
+        if (this.isDockSurface != dockSurface) {
+            this.isDockSurface = dockSurface;
+            rebuildShaders();
+            invalidateSelf();
+        }
+    }
+
     public void setBorderOnly(boolean borderOnly) {
         if (this.borderOnly != borderOnly) {
             this.borderOnly = borderOnly;
@@ -157,6 +166,8 @@ public final class LiquidGlassDrawable extends Drawable {
         int baseAlpha;
         if (isElevatedPanel) {
             baseAlpha = 236;
+        } else if (isDockSurface) {
+            baseAlpha = 46;
         } else if (isMenuSurface) {
             baseAlpha = focused ? 226 : 132;
         } else {
@@ -175,6 +186,10 @@ public final class LiquidGlassDrawable extends Drawable {
                 sr = 10f / 255f;
                 sg = 16f / 255f;
                 sb = 29f / 255f;
+            } else if (isDockSurface) {
+                sr = 232f / 255f;
+                sg = 242f / 255f;
+                sb = 255f / 255f;
             } else if (isMenuSurface) {
                 if (focused) {
                     sr = 22f / 255f;
@@ -213,6 +228,13 @@ public final class LiquidGlassDrawable extends Drawable {
             ));
         } else if (isElevatedPanel) {
             sheenPaint.setShader(null);
+        } else if (isDockSurface) {
+            sheenPaint.setShader(new LinearGradient(
+                0f, 0f, 0f, h * 0.38f,
+                new int[]{Color.argb(56, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+                new float[]{0f, 1f},
+                Shader.TileMode.CLAMP
+            ));
         } else {
             int sheenAlpha = focused ? 48 : 34;
             sheenPaint.setShader(new LinearGradient(
@@ -224,12 +246,16 @@ public final class LiquidGlassDrawable extends Drawable {
         }
 
         // Viền ngoài mảnh tối tạo chiều sâu nổi
-        outerRimPaint.setStrokeWidth(Math.max(1f, 0.9f * density));
-        outerRimPaint.setColor(Color.argb(focused ? 125 : 90, 2, 6, 16));
+        outerRimPaint.setStrokeWidth(Math.max(1f, (isDockSurface ? 0.8f : 0.9f) * density));
+        outerRimPaint.setColor(isDockSurface
+            ? Color.argb(52, 4, 10, 22)
+            : Color.argb(focused ? 125 : 90, 2, 6, 16));
 
         // Viền trong sáng phản quang
         float rimWidth;
-        if (highlighted || focused) {
+        if (isDockSurface) {
+            rimWidth = 1.3f * density;
+        } else if (highlighted || focused) {
             rimWidth = (isMenuSurface ? 1.9f : 2.1f) * density;
         } else {
             rimWidth = (isMenuSurface ? 0.9f : 1.1f) * density;
@@ -247,6 +273,17 @@ public final class LiquidGlassDrawable extends Drawable {
                 0f, 0f, w, h,
                 new int[]{Color.argb(82, 255, 255, 255), Color.argb(34, 125, 211, 252)},
                 null,
+                Shader.TileMode.CLAMP
+            ));
+        } else if (isDockSurface) {
+            innerRimPaint.setShader(new LinearGradient(
+                0f, 0f, w, h,
+                new int[]{
+                    Color.argb(150, 255, 255, 255),
+                    Color.argb(52, 224, 242, 254),
+                    Color.argb(102, 255, 255, 255)
+                },
+                new float[]{0f, 0.5f, 1f},
                 Shader.TileMode.CLAMP
             ));
         } else if (isMenuSurface) {
@@ -288,6 +325,18 @@ public final class LiquidGlassDrawable extends Drawable {
         if (isElevatedPanel) {
             topColor = Color.argb(236, 11, 18, 32);
             bottomColor = Color.argb(244, 6, 11, 21);
+        } else if (isDockSurface) {
+            fillPaint.setShader(new LinearGradient(
+                0f, 0f, 0f, h,
+                new int[]{
+                    Color.argb(58, 255, 255, 255),
+                    Color.argb(30, 224, 242, 254),
+                    Color.argb(48, 186, 230, 253)
+                },
+                new float[]{0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP
+            ));
+            return;
         } else if (isMenuSurface) {
             if (focused) {
                 topColor = Color.argb(228, 24, 64, 114);

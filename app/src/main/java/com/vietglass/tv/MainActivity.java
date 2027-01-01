@@ -210,10 +210,9 @@ public final class MainActivity extends Activity {
         dockWrapper.setClipToPadding(false);
 
         dockCapsuleBg = new LiquidGlassDrawable(
-            UiUtil.dpf(this, 24), getResources().getDisplayMetrics().density
+            UiUtil.dpf(this, 28), getResources().getDisplayMetrics().density
         );
-        dockCapsuleBg.setElevatedPanel(true);
-        dockCapsuleBg.setAlpha(196);
+        dockCapsuleBg.setDockSurface(true);
         dockCapsuleBg.setQualityMode(prefs.getGlassQuality());
 
         dockCapsule = new FrameLayout(this);
