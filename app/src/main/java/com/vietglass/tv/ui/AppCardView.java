@@ -26,6 +26,7 @@ public final class AppCardView extends LinearLayout {
     public interface Listener {
         void onAppClicked(AppInfo app);
         void onAppLongPressed(AppInfo app, AppCardView card);
+        void onAppFocused(AppCardView card);
         boolean onReorderKey(AppInfo app, int keyCode);
     }
 
@@ -143,6 +144,9 @@ public final class AppCardView extends LinearLayout {
                 UiUtil.animateFocus(AppCardView.this, hasFocus, 1.075f);
                 labelView.setTextColor(hasFocus ? 0xFFFFFFFF : 0xFFE2E8F0);
                 setTranslationZ(hasFocus ? UiUtil.dpf(getContext(), 6) : 0f);
+                if (hasFocus) {
+                    listener.onAppFocused(AppCardView.this);
+                }
             }
         });
 
@@ -177,8 +181,6 @@ public final class AppCardView extends LinearLayout {
                 }
                 if (reorderActive && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT
                         || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-                        || keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                         || keyCode == KeyEvent.KEYCODE_BACK)) {
                     return listener.onReorderKey(appInfo, keyCode);
                 }

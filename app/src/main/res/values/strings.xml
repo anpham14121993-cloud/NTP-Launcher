@@ -20,7 +20,7 @@
     <!-- Mục chính -->
     <string name="section_apps">Ứng dụng</string>
     <string name="loading_apps">Đang tải danh sách ứng dụng…</string>
-    <string name="reorder_mode_hint">Chế độ di chuyển: Dùng phím mũi tên để đổi vị trí · OK hoặc Quay lại để lưu</string>
+    <string name="reorder_mode_hint">Chế độ di chuyển: Dùng phím Trái / Phải để đổi vị trí · OK hoặc Quay lại để lưu</string>
 
     <!-- Thanh trạng thái trên -->
     <string name="net_wifi">Wi-Fi</string>
@@ -92,8 +92,8 @@
     <string name="glass_auto">Tự động</string>
     <string name="glass_high">Cao cấp</string>
     <string name="glass_smooth">Siêu mượt</string>
-    <string name="pref_columns">Số cột ứng dụng</string>
-    <string name="pref_columns_val">%1$d cột</string>
+    <string name="pref_columns">Số ứng dụng trên dock</string>
+    <string name="pref_columns_val">%1$d mục</string>
     <string name="pref_show_labels">Hiện tên dưới biểu tượng</string>
     <string name="pref_merge_sideload">Gộp ứng dụng cài ngoài</string>
 
@@ -112,7 +112,7 @@
     <string name="pref_reload_apps">Quét lại danh sách ứng dụng</string>
 
     <string name="pref_open_tv_settings">Mở Cài đặt Android TV</string>
-    <string name="pref_app_info">NTP Launcher v1.0.1\nBản 32-bit (armeabi-v7a) · Hỗ trợ cập nhật cài đè</string>
+    <string name="pref_app_info">NTP Launcher v1.0.2\nBản 32-bit (armeabi-v7a) · Hỗ trợ cập nhật cài đè</string>
 
     <!-- Trạng thái & Thông báo -->
     <string name="state_on">Bật</string>

@@ -21,7 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -69,8 +69,10 @@ public final class MainActivity extends Activity {
     private TopGlassBar topBar;
     private LinearLayout a11yBanner;
     private TextView reorderHintBanner;
-    private ScrollView mainScroll;
-    private LinearLayout contentColumn;
+    private FrameLayout dockCapsule;
+    private LiquidGlassDrawable dockCapsuleBg;
+    private HorizontalScrollView dockScroll;
+    private LinearLayout dockRow;
     private FrameLayout overlayHost;
     private View lastFocusedBeforeOverlay;
     private SettingsDrawerOverlay activeSettingsDrawer;
@@ -144,7 +146,7 @@ public final class MainActivity extends Activity {
         mainCol.setClipToPadding(false);
         int padH = UiUtil.dp(this, 32);
         int padV = UiUtil.dp(this, 22);
-        mainCol.setPadding(padH, padV, padH, UiUtil.dp(this, 10));
+        mainCol.setPadding(padH, padV, padH, UiUtil.dp(this, 24));
 
         // Thanh Liquid Glass trên cùng
         topBar = new TopGlassBar(this, prefs.getGlassQuality(), new TopGlassBar.Listener() {
@@ -196,30 +198,60 @@ public final class MainActivity extends Activity {
         rhLp.topMargin = UiUtil.dp(this, 12);
         mainCol.addView(reorderHintBanner, rhLp);
 
-        // Khu vực cuộn danh sách ứng dụng
-        mainScroll = new ScrollView(this);
-        mainScroll.setVerticalScrollBarEnabled(false);
-        mainScroll.setClipChildren(false);
-        mainScroll.setClipToPadding(false);
-        mainScroll.setPadding(0, UiUtil.dp(this, 12), 0, UiUtil.dp(this, 26));
-
-        contentColumn = new LinearLayout(this);
-        contentColumn.setOrientation(LinearLayout.VERTICAL);
-        contentColumn.setClipChildren(false);
-        contentColumn.setClipToPadding(false);
-        int sideInset = UiUtil.dp(this, 6);
-        contentColumn.setPadding(sideInset, 0, sideInset, 0);
-
-        TextView loading = UiUtil.makeText(this, getString(R.string.loading_apps), 15f, 0xFFCBD5E1, false);
-        loading.setPadding(UiUtil.dp(this, 4), UiUtil.dp(this, 28), 0, 0);
-        contentColumn.addView(loading);
-
-        mainScroll.addView(contentColumn);
-        LinearLayout.LayoutParams msLp = new LinearLayout.LayoutParams(
+        // Khoảng trống ở giữa đẩy thanh Dock xuống sát dưới cùng màn hình
+        View middleSpacer = new View(this);
+        mainCol.addView(middleSpacer, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ));
+
+        // Thanh Dock kính lỏng dưới cùng, tự động căn chính giữa theo chiều ngang
+        FrameLayout dockWrapper = new FrameLayout(this);
+        dockWrapper.setClipChildren(false);
+        dockWrapper.setClipToPadding(false);
+
+        dockCapsuleBg = new LiquidGlassDrawable(
+            UiUtil.dpf(this, 24), getResources().getDisplayMetrics().density
         );
-        msLp.topMargin = UiUtil.dp(this, 6);
-        mainCol.addView(mainScroll, msLp);
+        dockCapsuleBg.setElevatedPanel(true);
+        dockCapsuleBg.setAlpha(196);
+        dockCapsuleBg.setQualityMode(prefs.getGlassQuality());
+
+        dockCapsule = new FrameLayout(this);
+        dockCapsule.setBackground(dockCapsuleBg);
+        dockCapsule.setClipChildren(false);
+        dockCapsule.setClipToPadding(false);
+        dockCapsule.setPadding(UiUtil.dp(this, 14), UiUtil.dp(this, 12), UiUtil.dp(this, 14), UiUtil.dp(this, 10));
+
+        dockScroll = new HorizontalScrollView(this);
+        dockScroll.setHorizontalScrollBarEnabled(false);
+        dockScroll.setClipChildren(false);
+        dockScroll.setClipToPadding(false);
+        dockScroll.setPadding(UiUtil.dp(this, 8), UiUtil.dp(this, 8), UiUtil.dp(this, 8), UiUtil.dp(this, 6));
+
+        dockRow = new LinearLayout(this);
+        dockRow.setOrientation(LinearLayout.HORIZONTAL);
+        dockRow.setGravity(Gravity.CENTER_VERTICAL);
+        dockRow.setClipChildren(false);
+        dockRow.setClipToPadding(false);
+
+        TextView loading = UiUtil.makeText(this, getString(R.string.loading_apps), 14f, 0xFFCBD5E1, false);
+        loading.setPadding(UiUtil.dp(this, 16), UiUtil.dp(this, 12), UiUtil.dp(this, 16), UiUtil.dp(this, 12));
+        dockRow.addView(loading);
+
+        dockScroll.addView(dockRow, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT
+        ));
+        dockCapsule.addView(dockScroll, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT
+        ));
+        dockWrapper.addView(dockCapsule, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM
+        ));
+        mainCol.addView(dockWrapper, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
 
         rootFrame.addView(mainCol, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
@@ -315,8 +347,8 @@ public final class MainActivity extends Activity {
         reorderHintBanner.setVisibility(View.GONE);
         dismissOverlay();
         handleHomeIntentAction(intent);
-        if (mainScroll != null) {
-            mainScroll.smoothScrollTo(0, 0);
+        if (dockScroll != null) {
+            dockScroll.smoothScrollTo(0, 0);
         }
     }
 
@@ -394,6 +426,9 @@ public final class MainActivity extends Activity {
     private void updateClockAndBackdrop() {
         topBar.updateClock(prefs.isClock24h(), prefs.isShowLunar());
         topBar.setQualityMode(prefs.getGlassQuality());
+        if (dockCapsuleBg != null) {
+            dockCapsuleBg.setQualityMode(prefs.getGlassQuality());
+        }
         int code = weatherData != null ? weatherData.weatherCode : 0;
         backdropView.configure(prefs.getWallpaperPreset(), prefs.getCustomWallpaperUri(), code, prefs.getGlassQuality());
     }
@@ -508,90 +543,85 @@ public final class MainActivity extends Activity {
     }
 
     private void renderApps(String focusPkg) {
-        contentColumn.removeAllViews();
+        dockRow.removeAllViews();
 
         boolean showLabels = prefs.isShowLabels();
         int cols = prefs.getGridColumns();
         int qMode = prefs.getGlassQuality();
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int usableW = dm.widthPixels - UiUtil.dp(this, 76);
-        int gap = UiUtil.dp(this, 16);
-        int cardW = Math.max(UiUtil.dp(this, 120), (usableW - gap * (cols - 1)) / cols);
+        int usableW = dm.widthPixels - UiUtil.dp(this, 116);
+        int gap = UiUtil.dp(this, 14);
+        int cardW = Math.max(UiUtil.dp(this, 110), Math.min(UiUtil.dp(this, 185), (usableW - gap * (cols - 1)) / cols));
 
         List<AppInfo> visibleApps = getOrderedVisibleApps();
+        if (visibleApps.isEmpty()) {
+            dockCapsule.setVisibility(View.GONE);
+            return;
+        }
+        dockCapsule.setVisibility(View.VISIBLE);
+
+        List<View> focusableCards = new ArrayList<View>(visibleApps.size());
+        AppCardView targetCard = null;
         View viewToFocus = null;
         View firstAvailable = null;
 
-        addSectionTitle(getString(R.string.section_apps), false);
-        if (!visibleApps.isEmpty()) {
-            View[] focusRefs = addAppGrid(visibleApps, cardW, gap, cols, showLabels, qMode, focusPkg);
-            firstAvailable = focusRefs[0];
-            viewToFocus = focusRefs[1];
+        for (int i = 0; i < visibleApps.size(); i++) {
+            AppInfo app = visibleApps.get(i);
+            AppCardView card = buildCard(app, cardW, showLabels, qMode);
+            if (app.packageName.equals(reorderingPkg)) {
+                card.setReorderActive(true);
+            }
+            View f = card.getFocusableView();
+            f.setId(View.generateViewId());
+            focusableCards.add(f);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            if (i > 0) lp.leftMargin = gap;
+            dockRow.addView(card, lp);
+
+            if (firstAvailable == null) firstAvailable = f;
+            if (focusPkg != null && focusPkg.equals(app.packageName)) {
+                viewToFocus = f;
+                targetCard = card;
+            }
+        }
+
+        // Nối focus ngang ổn định & khóa 2 đầu trái/phải và cạnh dưới của thanh dock
+        int n = focusableCards.size();
+        for (int i = 0; i < n; i++) {
+            View cur = focusableCards.get(i);
+            cur.setNextFocusLeftId(i > 0 ? focusableCards.get(i - 1).getId() : cur.getId());
+            cur.setNextFocusRightId(i < n - 1 ? focusableCards.get(i + 1).getId() : cur.getId());
+            cur.setNextFocusDownId(cur.getId());
         }
 
         if (overlayHost.getVisibility() != View.VISIBLE) {
+            final AppCardView cardToCenter = targetCard;
             if (viewToFocus != null) {
                 viewToFocus.requestFocus();
+                if (cardToCenter != null) {
+                    dockScroll.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            centerCardInDock(cardToCenter);
+                        }
+                    });
+                }
             } else if (getCurrentFocus() == null && firstAvailable != null) {
                 firstAvailable.requestFocus();
             }
         }
     }
 
-    private void addSectionTitle(String title, boolean topSpace) {
-        TextView tv = UiUtil.makeText(this, title, 15.5f, 0xFFE0F2FE, true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        lp.topMargin = UiUtil.dp(this, topSpace ? 18 : 6);
-        lp.bottomMargin = UiUtil.dp(this, 10);
-        lp.leftMargin = UiUtil.dp(this, 4);
-        contentColumn.addView(tv, lp);
-    }
-
-    private View[] addAppGrid(
-            List<AppInfo> apps,
-            int cardW,
-            int gap,
-            int cols,
-            boolean showLabels,
-            int qMode,
-            String focusPkg) {
-        View first = null;
-        View target = null;
-        int total = apps.size();
-        for (int i = 0; i < total; i += cols) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setClipChildren(false);
-            row.setClipToPadding(false);
-
-            for (int c = 0; c < cols; c++) {
-                int idx = i + c;
-                if (idx >= total) break;
-                AppInfo app = apps.get(idx);
-                AppCardView card = buildCard(app, cardW, showLabels, qMode);
-                if (app.packageName.equals(reorderingPkg)) {
-                    card.setReorderActive(true);
-                }
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-                if (c > 0) lp.leftMargin = gap;
-                row.addView(card, lp);
-                if (first == null) first = card.getFocusableView();
-                if (focusPkg != null && focusPkg.equals(app.packageName)) {
-                    target = card.getFocusableView();
-                }
-            }
-            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            rLp.bottomMargin = gap;
-            contentColumn.addView(row, rLp);
+    private void centerCardInDock(AppCardView card) {
+        if (dockScroll == null || card == null || dockScroll.getWidth() <= 0) {
+            return;
         }
-        return new View[]{first, target};
+        int targetX = card.getLeft() + (card.getWidth() / 2) - (dockScroll.getWidth() / 2);
+        dockScroll.smoothScrollTo(Math.max(0, targetX), 0);
     }
 
     private AppCardView buildCard(AppInfo app, int cardW, boolean showLabels, int qMode) {
@@ -610,6 +640,16 @@ public final class MainActivity extends Activity {
                 }
 
                 @Override
+                public void onAppFocused(final AppCardView c) {
+                    dockScroll.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            centerCardInDock(c);
+                        }
+                    });
+                }
+
+                @Override
                 public boolean onReorderKey(AppInfo info, int keyCode) {
                     if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
                         reorderingPkg = null;
@@ -624,16 +664,11 @@ public final class MainActivity extends Activity {
                     }
                     int idx = orderPkgs.indexOf(info.packageName);
                     if (idx < 0) return false;
-                    int cols = prefs.getGridColumns();
                     int newIdx = idx;
                     if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && idx > 0) {
                         newIdx = idx - 1;
                     } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && idx < orderPkgs.size() - 1) {
                         newIdx = idx + 1;
-                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && idx - cols >= 0) {
-                        newIdx = idx - cols;
-                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && idx + cols < orderPkgs.size()) {
-                        newIdx = idx + cols;
                     }
                     if (newIdx != idx) {
                         Collections.swap(orderPkgs, idx, newIdx);
